@@ -11,6 +11,8 @@ export class AmbientField {
     this.timer = null;
     this.lastPaint = 0;
     this.running = false;
+    this.intensity = 0;
+    this.intensityAnimation = null;
     this.visible = !document.hidden;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -52,6 +54,41 @@ export class AmbientField {
     this.scheduleNextFrame();
   }
 
+  setIntensity(intensity) {
+    this.intensity = Math.min(1, Math.max(0, intensity));
+    this.intensityAnimation = null;
+    this.paint(performance.now());
+  }
+
+  reveal(duration = 1500) {
+    const now = performance.now();
+    const from = this.getIntensity(now);
+    this.intensityAnimation = { from, to: 1, start: now, duration: this.reducedMotion ? 450 : duration };
+    if (this.reducedMotion) {
+      const fade = timestamp => {
+        this.paint(timestamp);
+        if (this.intensityAnimation) requestAnimationFrame(fade);
+      };
+      requestAnimationFrame(fade);
+      return;
+    }
+    this.start();
+    this.paint(now);
+  }
+
+  getIntensity(timestamp) {
+    const animation = this.intensityAnimation;
+    if (!animation) return this.intensity;
+    const progress = Math.min(1, Math.max(0, (timestamp - animation.start) / animation.duration));
+    const eased = (1 - Math.cos(Math.PI * progress)) / 2;
+    const intensity = animation.from + (animation.to - animation.from) * eased;
+    if (progress === 1) {
+      this.intensity = animation.to;
+      this.intensityAnimation = null;
+    }
+    return intensity;
+  }
+
   scheduleNextFrame() {
     if (!this.running || !this.visible || this.timer !== null || this.frame) return;
     const targetFps = this.lowPower ? 14 : 20;
@@ -88,6 +125,7 @@ export class AmbientField {
     const h = this.height;
     if (!ctx || !w || !h) return;
 
+    const intensity = this.getIntensity(timestamp);
     const motion = this.reducedMotion ? 0 : timestamp / 1000;
     const balance = this.reducedMotion ? .5 : (Math.sin(motion * .15 - .8) + 1) / 2;
     const green = [68, 202, 128];
@@ -97,19 +135,19 @@ export class AmbientField {
     const pinkTint = mix(pink, [222, 155, 194], (1 - balance) * .3);
 
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "#101713";
+    ctx.fillStyle = `rgb(${Math.round(16 * intensity)}, ${Math.round(23 * intensity)}, ${Math.round(19 * intensity)})`;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = "screen";
 
     const minSide = Math.min(w, h);
     const maxSide = Math.max(w, h);
     const lights = [
-      { color: greenTint, radius: .78, phase: .1, speed: .22, stretch: 1.18, weight: .39 + balance * .15 },
-      { color: pinkTint, radius: .76, phase: 2.1, speed: .19, stretch: .84, weight: .38 + (1 - balance) * .15 },
-      { color: greenTint, radius: .62, phase: 3.8, speed: .17, stretch: .9, weight: .22 + balance * .1 },
-      { color: pinkTint, radius: .64, phase: 5.4, speed: .24, stretch: 1.22, weight: .23 + (1 - balance) * .1 },
-      { color: mix(green, pink, .5), radius: .91, phase: 4.5, speed: .14, stretch: 1.02, weight: .2 },
-      { color: mix(green, pink, .28 + balance * .42), radius: .57, phase: .9, speed: .2, stretch: .78, weight: .18 },
+      { color: greenTint, radius: .78, phase: .1, speed: .22, stretch: 1.18, weight: (.39 + balance * .15) * intensity },
+      { color: pinkTint, radius: .76, phase: 2.1, speed: .19, stretch: .84, weight: (.38 + (1 - balance) * .15) * intensity },
+      { color: greenTint, radius: .62, phase: 3.8, speed: .17, stretch: .9, weight: (.22 + balance * .1) * intensity },
+      { color: pinkTint, radius: .64, phase: 5.4, speed: .24, stretch: 1.22, weight: (.23 + (1 - balance) * .1) * intensity },
+      { color: mix(green, pink, .5), radius: .91, phase: 4.5, speed: .14, stretch: 1.02, weight: .2 * intensity },
+      { color: mix(green, pink, .28 + balance * .42), radius: .57, phase: .9, speed: .2, stretch: .78, weight: .18 * intensity },
     ];
 
     for (const light of lights) {
@@ -136,7 +174,7 @@ export class AmbientField {
     const glintX = w * (.5 + Math.sin(motion * .035) * .06);
     const glintY = h * (.34 + Math.cos(motion * .041) * .045);
     const glint = ctx.createRadialGradient(glintX, glintY, 0, glintX, glintY, minSide * .48);
-    glint.addColorStop(0, "rgba(255, 255, 255, .055)");
+    glint.addColorStop(0, `rgba(255, 255, 255, ${.055 * intensity})`);
     glint.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = glint;
     ctx.fillRect(0, 0, w, h);
