@@ -78,6 +78,8 @@ body {
 .experience[data-state="letter"] .ambient-field,
 .experience[data-state="welcome-guided-transition"] .ambient-field,
 .experience[data-state="guided-start-transition"] .ambient-field,
+.experience[data-state="world-welcome"] .ambient-field,
+.experience[data-state="world-descent-transition"] .ambient-field,
 .experience[data-state="guided"] .ambient-field,
 .experience[data-state="guided-phase-transition"] .ambient-field,
 .experience[data-state="free-home-transition"] .ambient-field,
@@ -91,6 +93,8 @@ body {
 .experience[data-state="letter"] .ambient-vignette,
 .experience[data-state="welcome-guided-transition"] .ambient-vignette,
 .experience[data-state="guided-start-transition"] .ambient-vignette,
+.experience[data-state="world-welcome"] .ambient-vignette,
+.experience[data-state="world-descent-transition"] .ambient-vignette,
 .experience[data-state="guided"] .ambient-vignette,
 .experience[data-state="guided-phase-transition"] .ambient-vignette,
 .experience[data-state="free-home-transition"] .ambient-vignette,
@@ -107,6 +111,8 @@ body {
 
 .experience[data-state="welcome-guided-transition"] .ambient-vignette,
 .experience[data-state="guided-start-transition"] .ambient-vignette,
+.experience[data-state="world-welcome"] .ambient-vignette,
+.experience[data-state="world-descent-transition"] .ambient-vignette,
 .experience[data-state="guided"] .ambient-vignette,
 .experience[data-state="guided-phase-transition"] .ambient-vignette,
 .experience[data-state="free-home-transition"] .ambient-vignette,
@@ -146,6 +152,13 @@ body {
 .experience[data-state="welcome-guided-transition"] .letter-screen,
 .experience[data-state="free-letter-closing"] .letter-screen { opacity: 0; }
 
+.experience[data-state="guided-start-transition"] .world-welcome-screen,
+.experience[data-state="world-welcome"] .world-welcome-screen,
+.experience[data-state="world-descent-transition"] .world-welcome-screen {
+  opacity: 1;
+  visibility: visible;
+}
+
 .invitation-content {
   display: flex;
   flex-direction: column;
@@ -157,6 +170,73 @@ body {
 
 .experience[data-state="invitation-transition"] .invitation-content,
 .experience[data-state="invitation"] .invitation-content { transform: translateY(0); }
+
+.world-welcome-content {
+  position: relative;
+  display: flex;
+  width: min(940px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(30px, 6vh, 58px);
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(0, 18px, 0) scale(.98);
+  transition: opacity 950ms var(--ease-cinema), transform 1650ms var(--ease-cinema), filter 1450ms var(--ease-cinema);
+}
+
+.world-welcome-content::before {
+  position: absolute;
+  z-index: -1;
+  inset: -18vmin -12vmin;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 52%, rgba(233, 255, 242, .16), rgba(226, 130, 190, .07) 36%, transparent 72%);
+  content: "";
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.experience[data-state="guided-start-transition"] .world-welcome-content,
+.experience[data-state="world-welcome"] .world-welcome-content {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition-delay: 120ms;
+}
+
+.world-welcome-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .48em;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.world-welcome-title span:first-child {
+  color: rgba(248, 255, 251, .82);
+  font-size: clamp(12px, 1.6vw, 17px);
+  font-weight: 500;
+  letter-spacing: .34em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-shadow: 0 0 26px rgba(178, 255, 215, .34);
+}
+
+.world-welcome-title span:last-child {
+  color: transparent;
+  background: linear-gradient(112deg, #f8fff9 4%, #d7ffe9 38%, #f8d9ed 68%, #ffffff 92%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: "SF Pro Display", "SF Pro", Georgia, serif;
+  font-size: clamp(40px, 8.2vw, 88px);
+  font-weight: 350;
+  letter-spacing: -.055em;
+  line-height: 1.02;
+  text-shadow: 0 0 36px rgba(255, 232, 247, .12);
+}
 
 .invitation-title {
   margin: 0;
@@ -226,7 +306,8 @@ body {
 
 .experience[data-state="invitation"] #open-gift,
 .experience[data-state="letter"] #continue-button,
-.experience[data-state="free-letter"] #continue-button {
+.experience[data-state="free-letter"] #continue-button,
+.experience[data-state="world-welcome"] #start-experience {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0) scale(1);
@@ -317,6 +398,7 @@ body {
 .letter-copy p:last-child { margin-bottom: 0; }
 
 .continue-button { min-width: 142px; }
+.world-start-button { min-width: 174px; min-height: 52px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 14px 42px rgba(0, 0, 0, .28), 0 0 34px rgba(233, 172, 211, .2); }
 
 .experience-stage {
   position: absolute;
@@ -328,8 +410,8 @@ body {
 }
 
 .experience[data-state="welcome-guided-transition"] .experience-stage,
-.experience[data-state="guided-start-transition"] .experience-stage,
 .experience[data-state="guided"] .experience-stage,
+.experience[data-state="world-descent-transition"] .experience-stage,
 .experience[data-state="guided-phase-transition"] .experience-stage,
 .experience[data-state="free-home-transition"] .experience-stage,
 .experience[data-state="free-home"] .experience-stage,
@@ -339,6 +421,23 @@ body {
 .experience[data-state="free-letter"] .experience-stage,
 .experience[data-state="free-letter-closing"] .experience-stage {
   opacity: 1;
+}
+
+.experience[data-state="world-descent-transition"] .world-welcome-content {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translate3d(0, 112svh, 0) scale(.94);
+  transition-delay: 0ms;
+}
+
+.experience[data-state="world-descent-transition"] .ambient-field,
+.experience[data-world-entered="true"] .ambient-field,
+.experience[data-state="world-descent-transition"] .ambient-vignette,
+.experience[data-world-entered="true"] .ambient-vignette,
+.experience[data-state="world-descent-transition"] .ambient-reflection,
+.experience[data-world-entered="true"] .ambient-reflection {
+  transform: translate3d(0, -5svh, 0) scale(1.15);
+  transition: opacity 1400ms var(--ease-cinema), transform 1650ms var(--ease-cinema);
 }
 
 .free-index {
@@ -495,7 +594,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
   .loading-screen, .screen-layer, .ambient-field, .ambient-vignette, .ambient-reflection,
-  .invitation-content, .action-button, .letter-panel { transition-duration: 450ms; }
+  .invitation-content, .world-welcome-content, .action-button, .letter-panel { transition-duration: 450ms; }
+  .experience[data-state="world-descent-transition"] .ambient-field,
+  .experience[data-world-entered="true"] .ambient-field,
+  .experience[data-state="world-descent-transition"] .ambient-vignette,
+  .experience[data-world-entered="true"] .ambient-vignette,
+  .experience[data-state="world-descent-transition"] .ambient-reflection,
+  .experience[data-world-entered="true"] .ambient-reflection { transition-duration: 450ms; }
+  .experience[data-state="guided-start-transition"] .world-welcome-content,
+  .experience[data-state="world-welcome"] .world-welcome-content,
+  .experience[data-state="world-descent-transition"] .world-welcome-content { transition-duration: 450ms; }
   .action-button::before { animation: none; transform: translateX(0); }
 }
 
