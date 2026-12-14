@@ -58,7 +58,7 @@ export class ExperienceController {
     this.onWelcomeTransitionStart = onWelcomeTransitionStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
-    this.welcomeTransitionDuration = reducedMotion ? 2250 : 9370;
+    this.welcomeTransitionDuration = reducedMotion ? 2250 : 12670;
     this.state = "loading";
     this.mode = null;
     this.busy = false;

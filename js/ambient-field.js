@@ -1,4 +1,4 @@
-/** Low-resolution procedural color light, with bounded work and visibility-aware scheduling. */
+/** Adaptive procedural color light with bounded rendering and visibility-aware scheduling. */
 export class AmbientField {
   constructor(canvas, { reducedMotion = false } = {}) {
     this.canvas = canvas;
@@ -10,14 +10,13 @@ export class AmbientField {
     this.frame = 0;
     this.reducedTransitionFrame = 0;
     this.pausedAt = 0;
-    this.timer = null;
-    this.lastPaint = 0;
+    this.lastPaint = null;
     this.running = false;
     this.intensity = 0;
     this.intensityAnimation = null;
     this.renderMode = "ambient";
     this.transitionStart = 0;
-    this.transitionDuration = reducedMotion ? 2250 : 9370;
+    this.transitionDuration = reducedMotion ? 2250 : 12670;
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
     this.visible = !document.hidden;
@@ -89,7 +88,7 @@ export class AmbientField {
   startWelcomeTransition() {
     this.renderMode = "transition";
     this.transitionStart = performance.now();
-    this.transitionDuration = this.reducedMotion ? 2250 : 9370;
+    this.transitionDuration = this.reducedMotion ? 2250 : 12670;
     this.intensityAnimation = null;
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
@@ -125,37 +124,32 @@ export class AmbientField {
   }
 
   scheduleNextFrame() {
-    if (!this.running || !this.visible || this.timer !== null || this.frame) return;
-    const targetFps = this.lowPower ? 16 : 24;
-    const interval = 1000 / targetFps;
-    const wait = this.lastPaint ? Math.max(0, interval - (performance.now() - this.lastPaint)) : 0;
-    this.timer = window.setTimeout(() => {
-      this.timer = null;
-      this.frame = requestAnimationFrame(timestamp => {
-        this.frame = 0;
-        if (!this.running || !this.visible) return;
+    if (!this.running || !this.visible || this.frame) return;
+    const targetInterval = 1000 / (this.lowPower ? 30 : 60);
+    this.frame = requestAnimationFrame(timestamp => {
+      this.frame = 0;
+      if (!this.running || !this.visible) return;
+      if (this.lastPaint === null || timestamp - this.lastPaint >= targetInterval - .25) {
         this.paint(timestamp);
         this.lastPaint = timestamp;
-        this.scheduleNextFrame();
-      });
-    }, wait);
+      }
+      this.scheduleNextFrame();
+    });
   }
 
   updateVisibility() {
     this.visible = !document.hidden;
     if (!this.visible) {
       this.pausedAt = performance.now();
-      if (this.timer !== null) window.clearTimeout(this.timer);
       if (this.frame) cancelAnimationFrame(this.frame);
       if (this.reducedTransitionFrame) cancelAnimationFrame(this.reducedTransitionFrame);
-      this.timer = null;
       this.frame = 0;
       this.reducedTransitionFrame = 0;
       return;
     }
     if (this.pausedAt && this.renderMode === "transition") this.transitionStart += performance.now() - this.pausedAt;
     this.pausedAt = 0;
-    this.lastPaint = 0;
+    this.lastPaint = null;
     if (this.reducedMotion && this.renderMode === "transition") this.scheduleReducedTransitionFrame();
     this.scheduleNextFrame();
   }
@@ -245,7 +239,7 @@ export class AmbientField {
     const reduced = this.reducedMotion;
     const blackout = reduced ? 450 : 1000;
     const darknessHold = reduced ? 250 : 400;
-    const battle = reduced ? 0 : 5200;
+    const battle = reduced ? 0 : 8500;
     const blast = reduced ? 750 : 1000;
     const whiteHold = reduced ? 70 : 120;
     const morph = reduced ? 730 : 1650;
@@ -276,10 +270,8 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
 
     if (t < blackout) {
-      const remain = 1 - ease(t / blackout);
-      ctx.fillStyle = "#020504";
+      ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, w, h);
-      if (remain > .001) this.drawLava(motion, remain);
       return;
     }
 
@@ -292,7 +284,7 @@ export class AmbientField {
 
     if (elapsed < battle) {
       const progress = elapsed / battle;
-      ctx.fillStyle = "rgba(2,5,4,.34)";
+      ctx.fillStyle = "rgba(0,0,0,.34)";
       ctx.fillRect(0, 0, w, h);
       this.drawEnergyBattle(progress, elapsed / 1000);
       return;
@@ -418,7 +410,8 @@ export class AmbientField {
       const sample = { x, y, depth, time: motion, speed };
       if (!previous || motion - previous.time >= 1 / 50) trail.push(sample);
       this.battleLastSample[orb] = sample;
-      while (trail.length && motion - trail[0].time > 1.5) trail.shift();
+      const trailLifetime = this.lowPower ? 1.15 : 1.5;
+      while (trail.length && motion - trail[0].time > trailLifetime) trail.shift();
       const velocityLength = Math.max(1, Math.hypot(velocityX, velocityY));
       states.push({
         x, y, depth, speed, acceleration,
@@ -446,11 +439,13 @@ export class AmbientField {
     }
 
     ctx.globalCompositeOperation = "screen";
-    for (let wave = 0; wave < 3; wave++) {
+    const distortionWaves = this.lowPower ? 2 : 3;
+    const distortionSegments = this.lowPower ? 40 : 64;
+    for (let wave = 0; wave < distortionWaves; wave++) {
       const waveRadius = minSide * (.035 + ((motion * .36 + wave * .34) % 1) * (.11 + closeness * .18));
       ctx.beginPath();
-      for (let step = 0; step <= 64; step++) {
-        const angle = step / 64 * Math.PI * 2;
+      for (let step = 0; step <= distortionSegments; step++) {
+        const angle = step / distortionSegments * Math.PI * 2;
         const warp = 1 + .035 * Math.sin(angle * 5 + motion * 5 + wave) + .022 * Math.sin(angle * 9 - motion * 3);
         const px = midX + Math.cos(angle) * waveRadius * warp;
         const py = midY + Math.sin(angle) * waveRadius * warp * (h / w);
@@ -488,10 +483,11 @@ export class AmbientField {
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (let band = 0; band < 4; band++) {
-      const start = Math.floor((count - 1) * band / 4);
-      const end = Math.min(count - 1, Math.max(start + 1, Math.floor((count - 1) * (band + 1) / 4)));
-      const fade = .2 + .8 * band / 3;
+    const bands = this.lowPower ? 3 : 4;
+    for (let band = 0; band < bands; band++) {
+      const start = Math.floor((count - 1) * band / bands);
+      const end = Math.min(count - 1, Math.max(start + 1, Math.floor((count - 1) * (band + 1) / bands)));
+      const fade = .2 + .8 * band / (bands - 1);
       const makePath = () => {
         ctx.beginPath();
         for (let i = start; i <= end; i++) {
@@ -553,7 +549,7 @@ export class AmbientField {
     ctx.fillRect(-haloRadius * 1.5, -haloRadius * 1.5, haloRadius * 3, haloRadius * 3);
     ctx.restore();
 
-    const points = 72;
+    const points = this.lowPower ? 48 : 72;
     const edge = [];
     for (let i = 0; i < points; i++) {
       const angle = i / points * Math.PI * 2;
@@ -591,7 +587,8 @@ export class AmbientField {
 
     // Curved filaments break the silhouette into a turbulent, flame-like aura.
     ctx.globalCompositeOperation = "screen";
-    for (let i = 0; i < 20; i++) {
+    const filamentCount = this.lowPower ? 13 : 20;
+    for (let i = 0; i < filamentCount; i++) {
       const angle = i * 2.399 + phase * .58;
       const curl = .38 + .4 * (.5 + .5 * Math.sin(i * 3.7 + phase * 1.4));
       const length = radius * (1.12 + .48 * (.5 + .5 * Math.sin(i * 4.1 + phase * 1.9)) + flow * .28);
@@ -620,7 +617,8 @@ export class AmbientField {
     }
 
     // Fine sparks drift off the moving boundary, with short colored tails.
-    for (let i = 0; i < 34; i++) {
+    const particleCount = this.lowPower ? 20 : 34;
+    for (let i = 0; i < particleCount; i++) {
       const angle = i * 2.399 + phase * (.18 + (i % 5) * .025);
       const drift = .84 + .3 * (.5 + .5 * Math.sin(phase * 2.4 + i * 1.7));
       const distance = radius * drift;
@@ -650,7 +648,7 @@ export class AmbientField {
     const ease = value => { const q = Math.max(0, Math.min(1, value)); return q * q * (3 - 2 * q); };
     const radius = minSide * (.025 + p * 1.38);
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "#020504";
+    ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = "screen";
 
@@ -708,10 +706,8 @@ export class AmbientField {
   }
   destroy() {
     this.running = false;
-    if (this.timer !== null) window.clearTimeout(this.timer);
     if (this.frame) cancelAnimationFrame(this.frame);
     if (this.reducedTransitionFrame) cancelAnimationFrame(this.reducedTransitionFrame);
-    this.timer = null;
     this.frame = 0;
     this.reducedTransitionFrame = 0;
     this.resizeObserver.disconnect();

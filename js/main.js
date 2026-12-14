@@ -23,7 +23,6 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matc
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
 const progressStore = new ProgressStore();
-const LOAD_AMBIENT_INTENSITY = 0.075;
 const controller = new ExperienceController({
   root,
   loadingScreen,
@@ -38,7 +37,7 @@ const controller = new ExperienceController({
   letterActionButton: continueButton,
   progressStore,
   phases: STORY_PHASES,
-  onEnvironmentStart: () => ambience.reveal(),
+  onEnvironmentStart: () => ambience.setIntensity(0),
   onExperienceStart: () => ambience.startLavaField(),
   onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
   onPhaseChange: (phase, mode) => {
@@ -62,6 +61,5 @@ await runLoadingSequence({
   fill,
   value,
   progress,
-  onProgress: progressRatio => ambience.setIntensity(progressRatio * LOAD_AMBIENT_INTENSITY),
 });
 await controller.presentAfterLoad(progressStore.getEntryRoute());
