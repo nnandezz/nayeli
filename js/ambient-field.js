@@ -1,3 +1,5 @@
+import { CosmicSequenceAudio } from "./cosmic-audio.js";
+
 /** Adaptive procedural color light with bounded rendering and visibility-aware scheduling. */
 const BATTLE_DURATION_MS = 11_500;
 export const FULL_TRANSITION_DURATION_MS = 23_450;
@@ -45,6 +47,7 @@ export class AmbientField {
     this.context = canvas.getContext("2d", { alpha: false, desynchronized: true });
     this.vignette = canvas.parentElement?.querySelector(".ambient-vignette") ?? null;
     this.reducedMotion = reducedMotion;
+    this.sequenceAudio = new CosmicSequenceAudio();
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
     this.width = 0;
     this.height = 0;
@@ -154,6 +157,7 @@ export class AmbientField {
     this.transitionStart = performance.now();
     this.transitionDuration = this.reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.intensityAnimation = null;
+    this.sequenceAudio.start();
     this.vignette?.style.removeProperty("opacity");
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
@@ -321,6 +325,7 @@ export class AmbientField {
     const ease = value => { const p = Math.max(0, Math.min(1, value)); return p * p * (3 - 2 * p); };
 
     if (this.renderMode === "transition" && t >= lavaStart) {
+      this.sequenceAudio.enterPhase("universe");
       this.renderMode = "lava";
       this.transitionStart = timestamp;
       this.intensity = 1;
@@ -332,6 +337,7 @@ export class AmbientField {
     }
 
     if (this.renderMode === "lava") {
+      this.sequenceAudio.enterPhase("universe");
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "#04120d";
       ctx.fillRect(0, 0, w, h);
@@ -343,14 +349,19 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
 
     if (t < blackout) {
+      this.sequenceAudio.enterPhase("blackout");
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, w, h);
       return;
     }
 
     const elapsed = t - blackout - darknessHold;
-    if (elapsed < 0) return;
+    if (elapsed < 0) {
+      this.sequenceAudio.enterPhase("blackout");
+      return;
+    }
     if (elapsed < battle) {
+      this.sequenceAudio.enterPhase("battle");
       const progress = elapsed / battle;
       ctx.fillStyle = "rgba(0,0,0,.34)";
       ctx.fillRect(0, 0, w, h);
@@ -359,35 +370,50 @@ export class AmbientField {
     }
 
     if (reduced && elapsed < blast) {
+      this.sequenceAudio.enterPhase("explosion");
+      this.sequenceAudio.updateExplosion(elapsed / blast);
       this.drawBigBang(elapsed / blast);
       return;
     }
 
     if (!reduced && elapsed < battle + fusion) {
-      this.drawEnergyFusion((elapsed - battle) / fusion, timestamp / 1000);
+      const progress = (elapsed - battle) / fusion;
+      const motion = elapsed / 1000;
+      this.sequenceAudio.enterPhase("fusion");
+      this.sequenceAudio.updateFusion(progress);
+      this.drawEnergyFusion(progress, motion);
       return;
     }
 
     if (!reduced && elapsed < battle + fusion + zeroPoint) {
-      this.drawZeroPoint((elapsed - battle - fusion) / zeroPoint, timestamp / 1000);
+      const progress = (elapsed - battle - fusion) / zeroPoint;
+      const motion = elapsed / 1000;
+      this.sequenceAudio.enterPhase("zero-point");
+      this.sequenceAudio.updateZeroPoint(progress, motion);
+      this.drawZeroPoint(progress, motion);
       return;
     }
 
     if ((!reduced && elapsed < battle + fusion + zeroPoint + blast) || (reduced && elapsed >= blast)) {
-      if (!reduced && !this.vignette?.style.opacity) this.vignette?.style.setProperty("opacity", "0");
       const progress = reduced ? 1 : (elapsed - battle - fusion - zeroPoint) / blast;
+      const motion = reduced ? 0 : elapsed / 1000;
+      this.sequenceAudio.enterPhase("explosion");
+      this.sequenceAudio.updateExplosion(progress);
+      if (!reduced && !this.vignette?.style.opacity) this.vignette?.style.setProperty("opacity", "0");
       if (reduced) this.drawBigBang(progress);
-      else this.drawZeroPointExplosion(progress, timestamp / 1000);
+      else this.drawZeroPointExplosion(progress, motion);
       return;
     }
 
     if (t < morphStart) {
+      this.sequenceAudio.enterPhase("white");
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, w, h);
       return;
     }
 
     this.vignette?.style.removeProperty("opacity");
+    this.sequenceAudio.enterPhase("morph");
     const reveal = ease((t - morphStart) / morph);
     ctx.fillStyle = "#020504";
     ctx.fillRect(0, 0, w, h);
@@ -614,6 +640,7 @@ export class AmbientField {
       ctx.fillStyle = core;
       ctx.fillRect(0, 0, w, h);
     }
+    this.sequenceAudio.updateBattle(motion, clashPulse, finalRush, states);
     ctx.globalCompositeOperation = "source-over";
   }
 
@@ -932,18 +959,27 @@ export class AmbientField {
     this.drawBattleTrail(1, BATTLE_COLORS[1], motion);
     ctx.restore();
 
-    const separation = minSide * (.022 * (1 - p) + .105 * Math.sin(p * Math.PI) * (1 - p * .25));
     const orbit = motion * 3.8;
-    const radius = minSide * (.076 * (1 - p * .74) + .008);
+    const separation = minSide * .105 * Math.sin(p * Math.PI) * (1 - p * .25);
+    const radius = minSide * (.14472 * (1 - p) + .032 * p);
     const centers = [
       [centerX - separation + Math.cos(orbit) * separation * .22, centerY + Math.sin(orbit) * separation * .28],
       [centerX + separation - Math.cos(orbit) * separation * .22, centerY - Math.sin(orbit) * separation * .28],
     ];
     for (let orb = 0; orb < 2; orb++) {
       const [x, y] = centers[orb];
-      this.drawEnergyAura(x, y, radius * (1 + .11 * Math.sin(motion * 12 + orb)), motion * 1.2, orb,
-        BATTLE_COLORS[orb], .62 + p * .36, Math.cos(orbit + orb * Math.PI), Math.sin(orbit + orb * Math.PI),
-        .85 + p * .55, p * .55, 1 - smoothStep((p - .28) / .72));
+      const battleState = this.battleStates[orb];
+      const targetDirectionX = orb ? -1 : 1;
+      const directionX = battleState.directionX * (1 - p) + targetDirectionX * p;
+      const directionY = battleState.directionY * (1 - p);
+      const directionLength = Math.max(.001, Math.hypot(directionX, directionY));
+      const auraMotion = motion * (1 + .2 * p);
+      const wobble = 1 + .11 * p * Math.sin(auraMotion * 12 + orb);
+      this.drawEnergyAura(x, y, radius * wobble, auraMotion, orb,
+        BATTLE_COLORS[orb], 1, directionX / directionLength, directionY / directionLength,
+        battleState.speed * (1 - p) + 1.4 * p,
+        battleState.acceleration * (1 - p) + .55 * p,
+        .3 + .7 * (1 - smoothStep((p - .15) / .85)));
     }
 
     ctx.globalCompositeOperation = "screen";
@@ -970,8 +1006,8 @@ export class AmbientField {
     ctx.fillStyle = impact;
     ctx.fillRect(centerX - radius * 2.3, centerY - radius * 2.3, radius * 4.6, radius * 4.6);
     const mergePulse = .5 + .5 * Math.sin(motion * 5);
-    const mergeRadius = minSide * (.018 + .017 * smoothStep((p - .08) / .92) + mergePulse * (.004 + p * .002));
-    const mergeOpacity = .16 + .84 * smoothStep(p / .72);
+    const mergeRadius = minSide * (.093 + mergePulse * .006);
+    const mergeOpacity = .18 + .82 * smoothStep(p / .72);
     this.drawFusedCore(centerX, centerY, mergeRadius, motion, mergePulse, mergeOpacity);
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowBlur = 0;
@@ -1013,7 +1049,7 @@ export class AmbientField {
     const minSide = Math.min(w, h);
     const p = clamp(progress);
     const pulse = .5 + .5 * Math.sin(motion * (5 + p * 13));
-    const radius = minSide * (.035 + .135 * smoothStep(p) + pulse * (.006 + p * .022));
+    const radius = minSide * (.093 + .077 * smoothStep(p) + pulse * (.006 + p * .022));
     const x = w * .5;
     const y = h * .5;
 
@@ -1042,6 +1078,15 @@ export class AmbientField {
       ctx.shadowBlur = radius * .34;
       ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
       ctx.stroke();
+    }
+
+    const remnantOpacity = .3 * (1 - smoothStep(p / .12));
+    if (remnantOpacity > .001) {
+      const remnantRadius = minSide * .032;
+      for (let orb = 0; orb < 2; orb++) {
+        this.drawEnergyAura(x, y, remnantRadius * (1 + .11 * Math.sin(motion * 12 + orb)), motion * 1.2, orb,
+          BATTLE_COLORS[orb], 1, orb ? -1 : 1, 0, 1.4, .55, remnantOpacity);
+      }
     }
 
     this.drawFusedCore(x, y, radius, motion, pulse, 1, p);
@@ -1226,5 +1271,6 @@ export class AmbientField {
     this.reducedTransitionFrame = 0;
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    this.sequenceAudio.destroy();
   }
 }
