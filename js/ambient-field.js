@@ -923,16 +923,16 @@ export class AmbientField {
     const centerX = w * .5;
     const centerY = h * .5;
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.fillStyle = `rgba(0,0,0,${.24 - p * .05})`;
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.globalAlpha = 1 - p * .72;
+    ctx.globalAlpha = 1 - p;
     this.drawBattleTrail(0, BATTLE_COLORS[0], motion);
     this.drawBattleTrail(1, BATTLE_COLORS[1], motion);
     ctx.restore();
 
-    const separation = minSide * .105 * Math.sin(p * Math.PI) * (1 - p * .25);
+    const separation = minSide * (.022 * (1 - p) + .105 * Math.sin(p * Math.PI) * (1 - p * .25));
     const orbit = motion * 3.8;
     const radius = minSide * (.076 * (1 - p * .74) + .008);
     const centers = [
@@ -943,7 +943,7 @@ export class AmbientField {
       const [x, y] = centers[orb];
       this.drawEnergyAura(x, y, radius * (1 + .11 * Math.sin(motion * 12 + orb)), motion * 1.2, orb,
         BATTLE_COLORS[orb], .62 + p * .36, Math.cos(orbit + orb * Math.PI), Math.sin(orbit + orb * Math.PI),
-        .85 + p * .55, p * .55, 1 - p * .16);
+        .85 + p * .55, p * .55, 1 - smoothStep((p - .28) / .72));
     }
 
     ctx.globalCompositeOperation = "screen";
@@ -955,7 +955,7 @@ export class AmbientField {
       ctx.moveTo(centerX - spread, centerY + Math.sin(twist) * spread * .3);
       ctx.bezierCurveTo(centerX + Math.cos(twist) * minSide * .12, centerY - spread * 1.3,
         centerX - Math.cos(twist * .8) * minSide * .12, centerY + spread * 1.3, centerX + spread, centerY);
-      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.55 - p * .12})`;
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.55 * (1 - p)})`;
       ctx.lineWidth = minSide * (.025 - p * .008);
       ctx.lineCap = "round";
       ctx.shadowBlur = minSide * .055;
@@ -969,8 +969,41 @@ export class AmbientField {
     impact.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = impact;
     ctx.fillRect(centerX - radius * 2.3, centerY - radius * 2.3, radius * 4.6, radius * 4.6);
+    const mergePulse = .5 + .5 * Math.sin(motion * 5);
+    const mergeRadius = minSide * (.018 + .017 * smoothStep((p - .08) / .92) + mergePulse * (.004 + p * .002));
+    const mergeOpacity = .16 + .84 * smoothStep(p / .72);
+    this.drawFusedCore(centerX, centerY, mergeRadius, motion, mergePulse, mergeOpacity);
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowBlur = 0;
+  }
+
+  drawFusedCore(x, y, radius, motion, pulse, opacity = 1, progress = 0) {
+    const ctx = this.context;
+    const points = this.lowPower ? 32 : 48;
+    ctx.save();
+    ctx.globalAlpha *= opacity;
+    ctx.globalCompositeOperation = "screen";
+    ctx.beginPath();
+    for (let i = 0; i <= points; i++) {
+      const angle = i / points * Math.PI * 2;
+      const turbulence = 1 + .14 * Math.sin(angle * 5 + motion * 5) + .09 * Math.sin(angle * 9 - motion * 7) + .06 * Math.sin(angle * 13 + motion * 3);
+      const r = radius * turbulence;
+      const px = x + Math.cos(angle) * r;
+      const py = y + Math.sin(angle) * r * .86;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const core = ctx.createRadialGradient(x - radius * .25, y - radius * .24, radius * .02, x, y, radius * 1.15);
+    core.addColorStop(0, `rgba(255,255,255,${.98 - pulse * .12})`);
+    core.addColorStop(.23, `rgba(255,159,216,${.95 - progress * .12})`);
+    core.addColorStop(.49, `rgba(228,54,169,${.93 - progress * .13})`);
+    core.addColorStop(.73, `rgba(48,224,144,${.9 - progress * .1})`);
+    core.addColorStop(1, "rgba(34,255,145,0)");
+    ctx.fillStyle = core;
+    ctx.shadowBlur = radius * (.8 + progress * .8);
+    ctx.shadowColor = "#ed5dab";
+    ctx.fill();
+    ctx.restore();
   }
 
   drawZeroPoint(progress, motion) {
@@ -1011,27 +1044,7 @@ export class AmbientField {
       ctx.stroke();
     }
 
-    const points = this.lowPower ? 32 : 48;
-    ctx.beginPath();
-    for (let i = 0; i <= points; i++) {
-      const angle = i / points * Math.PI * 2;
-      const turbulence = 1 + .14 * Math.sin(angle * 5 + motion * 5) + .09 * Math.sin(angle * 9 - motion * 7) + .06 * Math.sin(angle * 13 + motion * 3);
-      const r = radius * turbulence;
-      const px = x + Math.cos(angle) * r;
-      const py = y + Math.sin(angle) * r * .86;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    const core = ctx.createRadialGradient(x - radius * .25, y - radius * .24, radius * .02, x, y, radius * 1.15);
-    core.addColorStop(0, `rgba(255,255,255,${.98 - pulse * .12})`);
-    core.addColorStop(.23, `rgba(255,159,216,${.95 - p * .12})`);
-    core.addColorStop(.49, `rgba(228,54,169,${.93 - p * .13})`);
-    core.addColorStop(.73, `rgba(48,224,144,${.9 - p * .1})`);
-    core.addColorStop(1, "rgba(34,255,145,0)");
-    ctx.fillStyle = core;
-    ctx.shadowBlur = radius * (.8 + p * .8);
-    ctx.shadowColor = "#ed5dab";
-    ctx.fill();
+    this.drawFusedCore(x, y, radius, motion, pulse, 1, p);
 
     const lashCount = this.lowPower ? 4 : 7;
     for (let lash = 0; lash < lashCount; lash++) {
