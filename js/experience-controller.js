@@ -41,7 +41,7 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, loadingScreen, invitationScreen, letterScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, progressStore, phases = [], onEnvironmentStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, loadingScreen, invitationScreen, letterScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
     this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
@@ -54,8 +54,11 @@ export class ExperienceController {
     this.progressStore = progressStore;
     this.phases = [...phases];
     this.onEnvironmentStart = onEnvironmentStart;
+    this.onExperienceStart = onExperienceStart;
+    this.onWelcomeTransitionStart = onWelcomeTransitionStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
+    this.welcomeTransitionDuration = reducedMotion ? 1400 : 7800;
     this.state = "loading";
     this.mode = null;
     this.busy = false;
@@ -110,7 +113,7 @@ export class ExperienceController {
     this.experienceStage.setAttribute("aria-hidden", String(!visible.has("stage")));
   }
 
-  async transition(from, transitionalState, settledState, { before, after } = {}) {
+  async transition(from, transitionalState, settledState, { before, after, duration = this.duration } = {}) {
     if (this.busy || this.state !== from) return false;
     if (!ALLOWED_TRANSITIONS[from]?.includes(transitionalState)) return false;
     const expectedSettledState = SETTLED_STATE[transitionalState];
@@ -118,9 +121,10 @@ export class ExperienceController {
 
     this.busy = true;
     this.state = transitionalState;
-    before?.();
+    const completion = before?.();
     this.render();
-    await wait(this.duration);
+    if (completion && typeof completion.then === "function") await completion;
+    else await wait(duration);
     this.state = settledState;
     this.render();
     this.busy = false;
@@ -141,12 +145,12 @@ export class ExperienceController {
     if (route === "free") {
       this.mode = "free";
       this.currentPhaseId = null;
-      this.onEnvironmentStart?.();
+      this.onExperienceStart?.();
       return this.transition("loading", "free-home-transition", "free-home");
     }
     if (route === "guided") {
       this.startGuidedMode();
-      this.onEnvironmentStart?.();
+      this.onExperienceStart?.();
       return this.transition("loading", "guided-start-transition", "guided");
     }
     return this.transition("loading", "invitation-transition", "invitation");
@@ -160,7 +164,10 @@ export class ExperienceController {
     if (this.state !== "letter") return Promise.resolve(false);
     this.progressStore.markWelcomeLetterClosed();
     this.startGuidedMode();
-    return this.transition("letter", "welcome-guided-transition", "guided");
+    return this.transition("letter", "welcome-guided-transition", "guided", {
+      duration: this.welcomeTransitionDuration,
+      before: () => this.onWelcomeTransitionStart?.(),
+    });
   }
 
   openLetterFromIndex() {

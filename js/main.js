@@ -39,6 +39,8 @@ const controller = new ExperienceController({
   progressStore,
   phases: STORY_PHASES,
   onEnvironmentStart: () => ambience.reveal(),
+  onExperienceStart: () => ambience.startLavaField(),
+  onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;
