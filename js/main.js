@@ -13,7 +13,7 @@ const ambience = new AmbientField(ambientCanvas, { reducedMotion });
 await ambience.prepare();
 ambience.start();
 await runLoadingSequence({
-  duration: 3000, // Duración configurable de la simulación, en milisegundos.
+  duration: 5500, // Duración configurable de la simulación, en milisegundos.
   screen: loadingScreen,
   fill,
   value,

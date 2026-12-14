@@ -62,12 +62,12 @@ export class AmbientField {
 
     const t = timestamp / 1000;
     const motion = this.reducedMotion ? 0 : t;
-    const blend = this.reducedMotion ? 0.5 : (Math.sin(motion * 0.052 - 1.1) + 1) / 2;
-    const green = [80, 192, 125];
-    const pink = [224, 112, 166];
+    const blend = this.reducedMotion ? 0.5 : (Math.sin(motion * 0.15 - 0.8) + 1) / 2;
+    const green = [68, 202, 128];
+    const pink = [239, 112, 176];
     const mix = (a, b, amount) => a.map((channel, index) => Math.round(channel * (1 - amount) + b[index] * amount));
-    const greenTint = mix(green, [131, 173, 151], blend * 0.34);
-    const pinkTint = mix(pink, [190, 145, 169], (1 - blend) * 0.28);
+    const greenTint = mix(green, [154, 224, 183], blend * 0.3);
+    const pinkTint = mix(pink, [222, 155, 194], (1 - blend) * 0.3);
 
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#101713";
@@ -77,25 +77,31 @@ export class AmbientField {
     const minSide = Math.min(w, h);
     const maxSide = Math.max(w, h);
     const lights = [
-      { color: greenTint, x: .20, y: .32, radius: .76, phase: .0, ax: .11, ay: .12, speed: .12, weight: .34 + blend * .16 },
-      { color: pinkTint, x: .78, y: .30, radius: .72, phase: 1.9, ax: .13, ay: .10, speed: .10, weight: .30 + (1 - blend) * .17 },
-      { color: mix(green, pink, .48), x: .48, y: .82, radius: .70, phase: 4.1, ax: .12, ay: .08, speed: .075, weight: .19 },
-      { color: greenTint, x: .88, y: .83, radius: .54, phase: 2.8, ax: .08, ay: .10, speed: .09, weight: .12 + blend * .04 },
-      { color: pinkTint, x: .12, y: .77, radius: .56, phase: 5.2, ax: .10, ay: .08, speed: .08, weight: .12 + (1 - blend) * .04 },
+      { color: greenTint, radius: .78, phase: .1, speed: .22, stretch: 1.18, weight: .39 + blend * .15 },
+      { color: pinkTint, radius: .76, phase: 2.1, speed: .19, stretch: .84, weight: .38 + (1 - blend) * .15 },
+      { color: greenTint, radius: .62, phase: 3.8, speed: .17, stretch: .9, weight: .22 + blend * .1 },
+      { color: pinkTint, radius: .64, phase: 5.4, speed: .24, stretch: 1.22, weight: .23 + (1 - blend) * .1 },
+      { color: mix(green, pink, .5), radius: .91, phase: 4.5, speed: .14, stretch: 1.02, weight: .2 },
+      { color: mix(green, pink, .28 + blend * .42), radius: .57, phase: .9, speed: .2, stretch: .78, weight: .18 },
     ];
 
     for (const light of lights) {
       const phase = motion * light.speed + light.phase;
-      const x = (light.x + Math.sin(phase) * light.ax + Math.sin(phase * .43) * .035) * w;
-      const y = (light.y + Math.cos(phase * .81) * light.ay + Math.sin(phase * .51) * .025) * h;
-      const radius = minSide * light.radius * (1 + Math.sin(phase * .6) * .045);
+      const x = (.5 + Math.sin(phase) * .29 + Math.sin(phase * .47 + light.phase) * .055) * w;
+      const y = (.5 + Math.cos(phase * .79) * .27 + Math.sin(phase * .53 + light.phase * .7) * .055) * h;
+      const radius = minSide * light.radius * (1 + Math.sin(phase * .72 + light.phase) * .16);
       const [r, g, b] = light.color;
-      const gradient = ctx.createRadialGradient(x, y, radius * .025, x, y, radius);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(phase * .31) * .16);
+      ctx.scale(light.stretch + Math.sin(phase * .61) * .12, .88 + Math.cos(phase * .58) * .1);
+      const gradient = ctx.createRadialGradient(0, 0, radius * .025, 0, 0, radius);
       gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${light.weight})`);
       gradient.addColorStop(.42, `rgba(${r}, ${g}, ${b}, ${light.weight * .56})`);
       gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gradient;
-      ctx.fillRect(x - maxSide, y - maxSide, maxSide * 2, maxSide * 2);
+      ctx.fillRect(-maxSide, -maxSide, maxSide * 2, maxSide * 2);
+      ctx.restore();
     }
 
     // A soft pearl highlight suggests a reflective glass atmosphere without a hard surface.
