@@ -51,6 +51,8 @@ body {
   z-index: 0;
   display: block;
   background: #101713;
+  opacity: 0;
+  transition: opacity 1400ms var(--ease-cinema);
 }
 
 .ambient-vignette {
@@ -58,15 +60,228 @@ body {
   background:
     radial-gradient(ellipse at 50% 46%, transparent 20%, rgba(3, 5, 5, .12) 65%, rgba(2, 4, 4, .58) 120%),
     linear-gradient(180deg, rgba(2, 4, 4, .16), transparent 30%, rgba(2, 4, 4, .13));
+  opacity: 0;
+  transition: opacity 1400ms var(--ease-cinema);
 }
 
 .ambient-reflection {
   z-index: 2;
-  opacity: .42;
   background:
     radial-gradient(ellipse 42% 24% at 50% -6%, rgba(255, 255, 255, .14), transparent 76%),
     linear-gradient(124deg, transparent 26%, rgba(255, 255, 255, .018) 46%, transparent 61%);
   mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 1400ms var(--ease-cinema);
+}
+
+.experience[data-state="letter-transition"] .ambient-field,
+.experience[data-state="letter"] .ambient-field,
+.experience[data-state="experience-transition"] .ambient-field,
+.experience[data-state="experience"] .ambient-field,
+.experience[data-state="letter-transition"] .ambient-vignette,
+.experience[data-state="letter"] .ambient-vignette,
+.experience[data-state="experience-transition"] .ambient-vignette,
+.experience[data-state="experience"] .ambient-vignette { opacity: 1; }
+
+.experience[data-state="letter-transition"] .ambient-reflection,
+.experience[data-state="letter"] .ambient-reflection,
+.experience[data-state="experience-transition"] .ambient-reflection,
+.experience[data-state="experience"] .ambient-reflection { opacity: .42; }
+
+.screen-layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 850ms var(--ease-cinema), visibility 850ms linear;
+}
+
+.experience[data-state="invitation-transition"] .invitation-screen,
+.experience[data-state="invitation"] .invitation-screen,
+.experience[data-state="letter-transition"] .invitation-screen { opacity: 1; visibility: visible; }
+
+.experience[data-state="letter-transition"] .invitation-screen { opacity: 0; }
+
+.experience[data-state="letter-transition"] .letter-screen,
+.experience[data-state="letter"] .letter-screen,
+.experience[data-state="experience-transition"] .letter-screen { opacity: 1; visibility: visible; }
+
+.experience[data-state="experience-transition"] .letter-screen { opacity: 0; }
+
+.invitation-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(26px, 5vh, 42px);
+  transform: translateY(10px);
+  transition: transform 950ms var(--ease-cinema);
+}
+
+.experience[data-state="invitation-transition"] .invitation-content,
+.experience[data-state="invitation"] .invitation-content { transform: translateY(0); }
+
+.invitation-title {
+  margin: 0;
+  color: rgba(255, 255, 255, .94);
+  font-size: clamp(24px, 5vw, 42px);
+  font-weight: 400;
+  letter-spacing: .018em;
+  line-height: 1.22;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 32px rgba(0, 0, 0, .35);
+}
+
+.action-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 164px;
+  min-height: 48px;
+  padding: 0 24px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .075);
+  color: rgba(255, 255, 255, .96);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 12px 35px rgba(0, 0, 0, .25), 0 0 28px rgba(205, 137, 183, .1);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: .025em;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px) scale(.985);
+  transition: opacity 700ms var(--ease-cinema), transform 800ms var(--ease-cinema), border-color 300ms ease, box-shadow 300ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.action-button::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(112deg, rgba(84, 214, 139, .46), rgba(160, 191, 157, .28) 36%, rgba(235, 119, 181, .48) 68%, rgba(84, 214, 139, .42));
+  background-size: 240% 100%;
+  content: "";
+  opacity: .72;
+  animation: glass-color-flow 9s ease-in-out infinite alternate;
+}
+
+.action-button::after {
+  position: absolute;
+  inset: 1px 1px auto;
+  height: 48%;
+  border-radius: 999px 999px 45% 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .25), rgba(255, 255, 255, 0));
+  content: "";
+  pointer-events: none;
+}
+
+.action-button span { position: relative; z-index: 1; }
+
+.experience[data-state="invitation"] #open-gift,
+.experience[data-state="letter"] #continue-button {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.action-button:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, .48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 15px 40px rgba(0, 0, 0, .3), 0 0 34px rgba(196, 159, 190, .2);
+}
+
+.action-button:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+
+.action-button:focus-visible {
+  outline: 2px solid rgba(240, 218, 234, .9);
+  outline-offset: 4px;
+}
+
+.action-button:disabled { cursor: default; }
+
+.letter-layout {
+  display: flex;
+  width: min(760px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 3.2vh, 28px);
+}
+
+.letter-panel {
+  position: relative;
+  width: 100%;
+  height: min(62svh, 560px);
+  min-height: 180px;
+  padding: clamp(18px, 4vw, 38px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: clamp(20px, 3.2vw, 30px);
+  background: linear-gradient(145deg, rgba(246, 255, 250, .12), rgba(255, 255, 255, .045) 52%, rgba(247, 215, 235, .09));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 30px 90px rgba(0, 0, 0, .28), 0 0 70px rgba(185, 141, 171, .12);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  backdrop-filter: blur(26px) saturate(145%);
+  transform: translateY(16px) scale(.985);
+  transition: transform 1000ms var(--ease-cinema);
+}
+
+.letter-panel::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(124deg, rgba(255, 255, 255, .12), transparent 26%, transparent 70%, rgba(245, 196, 223, .08));
+  content: "";
+  pointer-events: none;
+}
+
+.experience[data-state="letter-transition"] .letter-panel,
+.experience[data-state="letter"] .letter-panel { transform: translateY(0) scale(1); }
+
+.letter-scroll {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .28) transparent;
+  touch-action: pan-y;
+  pointer-events: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.experience[data-state="letter"] .letter-scroll { pointer-events: auto; }
+
+.letter-scroll:focus-visible { outline: 1px solid rgba(255, 255, 255, .42); outline-offset: 5px; }
+
+.letter-copy {
+  min-height: 100%;
+  color: rgba(255, 255, 255, .88);
+  font-size: clamp(15px, 2vw, 18px);
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.continue-button { min-width: 142px; }
+
+.experience-stage {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
 }
 
 .loading-screen {
@@ -139,10 +354,18 @@ body {
 @media (max-width: 600px) {
   .loading-content { width: min(320px, 100%); }
   .loading-label { margin-bottom: 19px; }
-  .ambient-reflection { opacity: .32; }
+  .letter-layout { width: min(620px, 100%); }
+  .letter-panel { height: min(64svh, 520px); padding: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
-  .loading-screen { transition-duration: 450ms; }
+  .loading-screen, .screen-layer, .ambient-field, .ambient-vignette, .ambient-reflection,
+  .invitation-content, .action-button, .letter-panel { transition-duration: 450ms; }
+  .action-button::before { animation: none; background-position: 50% 50%; }
+}
+
+@keyframes glass-color-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
 }
