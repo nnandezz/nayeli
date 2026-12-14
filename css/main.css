@@ -159,6 +159,11 @@ body {
   visibility: visible;
 }
 
+.experience[data-state="origin-story"] .world-origin-screen {
+  opacity: 1;
+  visibility: visible;
+}
+
 .invitation-content {
   display: flex;
   flex-direction: column;
@@ -425,9 +430,47 @@ body {
 
 .experience[data-state="world-descent-transition"] .world-welcome-content {
   opacity: 0;
-  filter: blur(4px);
-  transform: translate3d(0, 112svh, 0) scale(.94);
+  filter: blur(3px);
+  transform: translate3d(0, -112svh, 0) scale(1.08);
   transition-delay: 0ms;
+}
+
+.world-origin-content {
+  position: relative;
+  display: grid;
+  width: min(780px, 100%);
+  max-height: min(78svh, 760px);
+  place-items: center;
+  overflow: auto;
+  padding: clamp(8px, 2.5vh, 24px) clamp(4px, 2vw, 18px);
+  scrollbar-width: thin;
+}
+
+.world-origin-copy {
+  width: 100%;
+  color: rgba(250, 255, 252, .94);
+  font-family: "SF Pro Display", "SF Pro", Georgia, serif;
+  font-size: clamp(16px, 2.05vw, 21px);
+  font-weight: 350;
+  letter-spacing: .006em;
+  line-height: 1.72;
+  text-align: center;
+  text-wrap: pretty;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, .35), 0 0 34px rgba(223, 255, 240, .16);
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(0, 16px, 0) scale(.985);
+  transition: opacity 1500ms var(--ease-cinema), filter 1550ms var(--ease-cinema), transform 1700ms var(--ease-cinema);
+}
+
+.world-origin-copy p { margin: 0; }
+.world-origin-copy p + p { margin-top: 1.08em; }
+
+.experience[data-state="origin-story"] .world-origin-copy {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition-delay: 180ms;
 }
 
 .experience[data-state="world-descent-transition"] .ambient-field,
@@ -436,7 +479,8 @@ body {
 .experience[data-world-entered="true"] .ambient-vignette,
 .experience[data-state="world-descent-transition"] .ambient-reflection,
 .experience[data-world-entered="true"] .ambient-reflection {
-  transform: translate3d(0, -5svh, 0) scale(1.15);
+  transform: translate3d(0, -8svh, 0) scale(1.23);
+  transform-origin: 50% 58%;
   transition: opacity 1400ms var(--ease-cinema), transform 1650ms var(--ease-cinema);
 }
 
@@ -604,6 +648,7 @@ body {
   .experience[data-state="guided-start-transition"] .world-welcome-content,
   .experience[data-state="world-welcome"] .world-welcome-content,
   .experience[data-state="world-descent-transition"] .world-welcome-content { transition-duration: 450ms; }
+  .world-origin-copy { transition-duration: 450ms; }
   .action-button::before { animation: none; transform: translateX(0); }
 }
 
