@@ -76,17 +76,44 @@ body {
 
 .experience[data-state="letter-transition"] .ambient-field,
 .experience[data-state="letter"] .ambient-field,
-.experience[data-state="experience-transition"] .ambient-field,
-.experience[data-state="experience"] .ambient-field,
+.experience[data-state="welcome-guided-transition"] .ambient-field,
+.experience[data-state="guided-start-transition"] .ambient-field,
+.experience[data-state="guided"] .ambient-field,
+.experience[data-state="guided-phase-transition"] .ambient-field,
+.experience[data-state="free-home-transition"] .ambient-field,
+.experience[data-state="free-home"] .ambient-field,
+.experience[data-state="free-phase-transition"] .ambient-field,
+.experience[data-state="free-phase"] .ambient-field,
+.experience[data-state="free-letter-transition"] .ambient-field,
+.experience[data-state="free-letter"] .ambient-field,
+.experience[data-state="free-letter-closing"] .ambient-field,
 .experience[data-state="letter-transition"] .ambient-vignette,
 .experience[data-state="letter"] .ambient-vignette,
-.experience[data-state="experience-transition"] .ambient-vignette,
-.experience[data-state="experience"] .ambient-vignette { opacity: 1; }
+.experience[data-state="welcome-guided-transition"] .ambient-vignette,
+.experience[data-state="guided-start-transition"] .ambient-vignette,
+.experience[data-state="guided"] .ambient-vignette,
+.experience[data-state="guided-phase-transition"] .ambient-vignette,
+.experience[data-state="free-home-transition"] .ambient-vignette,
+.experience[data-state="free-home"] .ambient-vignette,
+.experience[data-state="free-phase-transition"] .ambient-vignette,
+.experience[data-state="free-phase"] .ambient-vignette,
+.experience[data-state="free-letter-transition"] .ambient-vignette,
+.experience[data-state="free-letter"] .ambient-vignette,
+.experience[data-state="free-letter-closing"] .ambient-vignette { opacity: 1; }
 
 .experience[data-state="letter-transition"] .ambient-reflection,
 .experience[data-state="letter"] .ambient-reflection,
-.experience[data-state="experience-transition"] .ambient-reflection,
-.experience[data-state="experience"] .ambient-reflection { opacity: .42; }
+.experience[data-state="welcome-guided-transition"] .ambient-reflection,
+.experience[data-state="guided-start-transition"] .ambient-reflection,
+.experience[data-state="guided"] .ambient-reflection,
+.experience[data-state="guided-phase-transition"] .ambient-reflection,
+.experience[data-state="free-home-transition"] .ambient-reflection,
+.experience[data-state="free-home"] .ambient-reflection,
+.experience[data-state="free-phase-transition"] .ambient-reflection,
+.experience[data-state="free-phase"] .ambient-reflection,
+.experience[data-state="free-letter-transition"] .ambient-reflection,
+.experience[data-state="free-letter"] .ambient-reflection,
+.experience[data-state="free-letter-closing"] .ambient-reflection { opacity: .42; }
 
 .screen-layer {
   position: absolute;
@@ -109,9 +136,13 @@ body {
 
 .experience[data-state="letter-transition"] .letter-screen,
 .experience[data-state="letter"] .letter-screen,
-.experience[data-state="experience-transition"] .letter-screen { opacity: 1; visibility: visible; }
+.experience[data-state="welcome-guided-transition"] .letter-screen,
+.experience[data-state="free-letter-transition"] .letter-screen,
+.experience[data-state="free-letter"] .letter-screen,
+.experience[data-state="free-letter-closing"] .letter-screen { opacity: 1; visibility: visible; }
 
-.experience[data-state="experience-transition"] .letter-screen { opacity: 0; }
+.experience[data-state="welcome-guided-transition"] .letter-screen,
+.experience[data-state="free-letter-closing"] .letter-screen { opacity: 0; }
 
 .invitation-content {
   display: flex;
@@ -151,8 +182,8 @@ body {
   background: rgba(255, 255, 255, .075);
   color: rgba(255, 255, 255, .96);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 12px 35px rgba(0, 0, 0, .25), 0 0 28px rgba(205, 137, 183, .1);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  backdrop-filter: blur(10px) saturate(145%);
   cursor: pointer;
   font: inherit;
   font-size: 14px;
@@ -168,13 +199,15 @@ body {
 .action-button::before {
   position: absolute;
   z-index: -1;
-  inset: -1px;
+  top: -1px;
+  bottom: -1px;
+  left: -22%;
+  width: 144%;
   border-radius: inherit;
   background: linear-gradient(112deg, rgba(84, 214, 139, .46), rgba(160, 191, 157, .28) 36%, rgba(235, 119, 181, .48) 68%, rgba(84, 214, 139, .42));
-  background-size: 240% 100%;
   content: "";
   opacity: .72;
-  animation: glass-color-flow 9s ease-in-out infinite alternate;
+  animation: glass-color-flow 8s ease-in-out infinite alternate;
 }
 
 .action-button::after {
@@ -190,7 +223,8 @@ body {
 .action-button span { position: relative; z-index: 1; }
 
 .experience[data-state="invitation"] #open-gift,
-.experience[data-state="letter"] #continue-button {
+.experience[data-state="letter"] #continue-button,
+.experience[data-state="free-letter"] #continue-button {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0) scale(1);
@@ -219,18 +253,18 @@ body {
 }
 
 .letter-panel {
+  --letter-padding: clamp(18px, 4vw, 38px);
   position: relative;
   width: 100%;
-  height: min(62svh, 560px);
-  min-height: 180px;
-  padding: clamp(18px, 4vw, 38px);
+  max-height: min(72svh, 650px);
+  padding: var(--letter-padding);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .24);
   border-radius: clamp(20px, 3.2vw, 30px);
   background: linear-gradient(145deg, rgba(246, 255, 250, .12), rgba(255, 255, 255, .045) 52%, rgba(247, 215, 235, .09));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 30px 90px rgba(0, 0, 0, .28), 0 0 70px rgba(185, 141, 171, .12);
-  -webkit-backdrop-filter: blur(26px) saturate(145%);
-  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
   transform: translateY(16px) scale(.985);
   transition: transform 1000ms var(--ease-cinema);
 }
@@ -245,13 +279,15 @@ body {
 }
 
 .experience[data-state="letter-transition"] .letter-panel,
-.experience[data-state="letter"] .letter-panel { transform: translateY(0) scale(1); }
+.experience[data-state="letter"] .letter-panel,
+.experience[data-state="free-letter-transition"] .letter-panel,
+.experience[data-state="free-letter"] .letter-panel { transform: translateY(0) scale(1); }
 
 .letter-scroll {
   position: relative;
   z-index: 1;
   width: 100%;
-  height: 100%;
+  max-height: calc(min(72svh, 650px) - var(--letter-padding) - var(--letter-padding) - 2px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -262,18 +298,21 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-.experience[data-state="letter"] .letter-scroll { pointer-events: auto; }
+.experience[data-state="letter"] .letter-scroll,
+.experience[data-state="free-letter"] .letter-scroll { pointer-events: auto; }
 
 .letter-scroll:focus-visible { outline: 1px solid rgba(255, 255, 255, .42); outline-offset: 5px; }
 
 .letter-copy {
-  min-height: 100%;
   color: rgba(255, 255, 255, .88);
   font-size: clamp(15px, 2vw, 18px);
   line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.letter-copy p { margin: 0 0 1em; }
+.letter-copy p:last-child { margin-bottom: 0; }
 
 .continue-button { min-width: 142px; }
 
@@ -282,7 +321,97 @@ body {
   z-index: 3;
   inset: 0;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 850ms var(--ease-cinema);
 }
+
+.experience[data-state="welcome-guided-transition"] .experience-stage,
+.experience[data-state="guided-start-transition"] .experience-stage,
+.experience[data-state="guided"] .experience-stage,
+.experience[data-state="guided-phase-transition"] .experience-stage,
+.experience[data-state="free-home-transition"] .experience-stage,
+.experience[data-state="free-home"] .experience-stage,
+.experience[data-state="free-phase-transition"] .experience-stage,
+.experience[data-state="free-phase"] .experience-stage,
+.experience[data-state="free-letter-transition"] .experience-stage,
+.experience[data-state="free-letter"] .experience-stage,
+.experience[data-state="free-letter-closing"] .experience-stage {
+  opacity: 1;
+}
+
+.free-index {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  width: min(220px, calc(100vw - 32px));
+  max-height: min(70svh, 520px);
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 22px;
+  background: rgba(15, 23, 20, .34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 18px 48px rgba(0, 0, 0, .2);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(10px, -50%);
+  transition: opacity 800ms var(--ease-cinema), transform 850ms var(--ease-cinema), visibility 800ms linear;
+  visibility: hidden;
+}
+
+.experience[data-state="free-home-transition"] .free-index,
+.experience[data-state="free-home"] .free-index,
+.experience[data-state="free-phase-transition"] .free-index,
+.experience[data-state="free-phase"] .free-index,
+.experience[data-state="free-letter-transition"] .free-index,
+.experience[data-state="free-letter"] .free-index,
+.experience[data-state="free-letter-closing"] .free-index {
+  opacity: 1;
+  transform: translate(0, -50%);
+  visibility: visible;
+}
+
+.free-index h2 {
+  margin: 0 0 2px;
+  color: rgba(255, 255, 255, .82);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.phase-index { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+
+.phase-index-link {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, .86);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  transition: background-color 200ms ease, border-color 200ms ease, opacity 200ms ease;
+}
+
+.experience[data-state="free-home"] .free-index .phase-index-link,
+.experience[data-state="free-phase"] .free-index .phase-index-link { pointer-events: auto; }
+
+.phase-index-link:hover:not(:disabled),
+.phase-index-link:focus-visible {
+  border-color: rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .08);
+}
+
+.phase-index-link:focus-visible { outline: 2px solid rgba(240, 218, 234, .9); outline-offset: 2px; }
+.phase-index-link:disabled { cursor: default; opacity: .65; }
 
 .loading-screen {
   position: absolute;
@@ -355,17 +484,20 @@ body {
   .loading-content { width: min(320px, 100%); }
   .loading-label { margin-bottom: 19px; }
   .letter-layout { width: min(620px, 100%); }
-  .letter-panel { height: min(64svh, 520px); padding: 18px; }
+  .letter-panel { --letter-padding: 18px; max-height: min(68svh, 580px); }
+  .letter-scroll { max-height: calc(min(68svh, 580px) - var(--letter-padding) - var(--letter-padding) - 2px); }
+  .free-index { top: auto; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(190px, calc(100vw - 24px)); max-height: 45svh; transform: translateY(8px); }
+  .experience[data-state^="free-"] .free-index { transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
   .loading-screen, .screen-layer, .ambient-field, .ambient-vignette, .ambient-reflection,
   .invitation-content, .action-button, .letter-panel { transition-duration: 450ms; }
-  .action-button::before { animation: none; background-position: 50% 50%; }
+  .action-button::before { animation: none; transform: translateX(0); }
 }
 
 @keyframes glass-color-flow {
-  from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
+  from { transform: translateX(-6%); }
+  to { transform: translateX(6%); }
 }
