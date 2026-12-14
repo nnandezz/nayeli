@@ -105,6 +105,9 @@ body {
 .experience[data-state="free-letter"] .ambient-vignette,
 .experience[data-state="free-letter-closing"] .ambient-vignette { opacity: 1; }
 
+.experience[data-universe-active="true"] .ambient-field { opacity: 1; }
+.experience[data-universe-active="true"] .ambient-vignette { opacity: .2; }
+
 .experience[data-state="loading"] .ambient-field,
 .experience[data-state="invitation-transition"] .ambient-field,
 .experience[data-state="invitation"] .ambient-field { opacity: 1; }
@@ -574,6 +577,14 @@ body {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
+}
+
+.experience[data-state="guided-start-transition"] .loading-screen,
+.experience[data-state="world-welcome"] .loading-screen {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
 .loading-content {
