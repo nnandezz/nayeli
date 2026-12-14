@@ -50,7 +50,7 @@ body {
 .ambient-field {
   z-index: 0;
   display: block;
-  background: #101713;
+  background: #000;
   opacity: 0;
   transition: opacity 1400ms var(--ease-cinema);
 }
@@ -100,6 +100,10 @@ body {
 .experience[data-state="free-letter-transition"] .ambient-vignette,
 .experience[data-state="free-letter"] .ambient-vignette,
 .experience[data-state="free-letter-closing"] .ambient-vignette { opacity: 1; }
+
+.experience[data-state="loading"] .ambient-field,
+.experience[data-state="invitation-transition"] .ambient-field,
+.experience[data-state="invitation"] .ambient-field { opacity: 1; }
 
 .experience[data-state="letter-transition"] .ambient-reflection,
 .experience[data-state="letter"] .ambient-reflection,
@@ -420,7 +424,7 @@ body {
   display: grid;
   place-items: center;
   padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
-  background: #000;
+  background: transparent;
   opacity: 1;
   transition: opacity 1250ms var(--ease-cinema), visibility 1250ms linear;
 }
