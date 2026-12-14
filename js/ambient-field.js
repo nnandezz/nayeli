@@ -316,7 +316,6 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = `rgba(255,255,255,${1 - reveal})`;
     ctx.fillRect(0, 0, w, h);
-    this.drawRevealBloom(motion, reveal);
   }
 
   drawLava(motion, strength = 1) {
@@ -639,28 +638,6 @@ export class AmbientField {
       ctx.shadowBlur = 0;
     }
     ctx.globalCompositeOperation = "source-over";
-  }
-
-  drawRevealBloom(motion, amount) {
-    if (amount <= 0) return;
-    const ctx = this.context;
-    const w = this.width;
-    const h = this.height;
-    const minSide = Math.min(w, h);
-    const radius = minSide * (.08 + amount * 1.28);
-    const centers = [
-      [w * (.32 + Math.sin(motion * .18) * .08), h * (.52 + Math.sin(motion * .14) * .12), [31, 243, 132]],
-      [w * (.68 + Math.cos(motion * .16) * .08), h * (.46 + Math.cos(motion * .12) * .12), [255, 76, 168]],
-    ];
-    ctx.globalCompositeOperation = "source-over";
-    for (const [x, y, [r, g, b]] of centers) {
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      gradient.addColorStop(0, `rgba(${r},${g},${b},${.82 * amount})`);
-      gradient.addColorStop(.38, `rgba(${r},${g},${b},${.45 * amount})`);
-      gradient.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, w, h);
-    }
   }
 
   drawBigBang(progress) {
