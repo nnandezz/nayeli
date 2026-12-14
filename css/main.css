@@ -311,7 +311,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.letter-copy p { margin: 0 0 1em; }
+.letter-copy p { margin: 0 0 .55em; }
 .letter-copy p:last-child { margin-bottom: 0; }
 
 .continue-button { min-width: 142px; }
