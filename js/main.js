@@ -1,6 +1,6 @@
 import { AmbientField } from "./ambient-field.js";
 import { ExperienceController } from "./experience-controller.js";
-import { runLoadingSequence } from "./loading-sequence.js";
+import { runInitialLoading } from "./loading-sequence.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
 
@@ -28,7 +28,6 @@ const ambience = new AmbientField(ambientCanvas, { reducedMotion });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({
   root,
-  loadingScreen,
   invitationScreen,
   letterScreen,
   welcomeScreen,
@@ -62,16 +61,18 @@ startButton.addEventListener("click", () => { void controller.beginWorld(); });
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 const entryRoute = progressStore.getEntryRoute();
-if (entryRoute === "guided") {
+if (entryRoute !== "welcome") {
+  loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 } else {
   await ambience.prepare();
-  await runLoadingSequence({
+  await runInitialLoading({
     duration: 5500, // Duración configurable de la simulación, en milisegundos.
     screen: loadingScreen,
     fill,
     value,
     progress,
   });
+  loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 }

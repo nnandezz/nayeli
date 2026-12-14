@@ -1,7 +1,7 @@
 import { FULL_TRANSITION_DURATION_MS } from "./ambient-field.js";
 
 const ALLOWED_TRANSITIONS = {
-  loading: ["invitation-transition", "guided-start-transition", "free-home-transition"],
+  boot: ["invitation-transition", "guided-start-transition", "free-home-transition"],
   invitation: ["letter-transition"],
   letter: ["welcome-guided-transition"],
   guided: ["guided-phase-transition", "free-home-transition"],
@@ -24,7 +24,7 @@ const SETTLED_STATE = {
 };
 
 const VISIBLE = {
-  loading: ["loading"],
+  boot: [],
   "invitation-transition": ["invitation"],
   invitation: ["invitation"],
   "letter-transition": ["invitation", "letter"],
@@ -48,9 +48,9 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, loadingScreen, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
-    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, stage: experienceStage, index: freeIndex };
+    this.screens = { invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
     this.freeIndex = freeIndex;
     this.phaseIndex = phaseIndex;
@@ -68,7 +68,7 @@ export class ExperienceController {
     this.duration = reducedMotion ? 450 : 1000;
     this.worldDescentDuration = reducedMotion ? 450 : 1650;
     this.welcomeTransitionDuration = reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
-    this.state = "loading";
+    this.state = "boot";
     this.mode = null;
     this.busy = false;
     this.currentPhaseId = null;
@@ -164,14 +164,14 @@ export class ExperienceController {
       this.mode = "free";
       this.currentPhaseId = null;
       this.onExperienceStart?.();
-      return this.transition("loading", "free-home-transition", "free-home");
+      return this.transition("boot", "free-home-transition", "free-home");
     }
     if (route === "guided") {
       this.mode = "guided";
       this.onExperienceStart?.();
-      return this.transition("loading", "guided-start-transition", "world-welcome");
+      return this.transition("boot", "guided-start-transition", "world-welcome");
     }
-    return this.transition("loading", "invitation-transition", "invitation");
+    return this.transition("boot", "invitation-transition", "invitation");
   }
 
   openGift() {
