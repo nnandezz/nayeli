@@ -138,7 +138,10 @@ export class ExperienceController {
     if (completion && typeof completion.then === "function") await completion;
     else await wait(duration);
     this.state = settledState;
-    if (this.state === "world-welcome") this.progressStore.markWelcomeLetterClosed();
+    if (this.state === "world-welcome") {
+      this.progressStore.markWelcomeLetterClosed();
+      this.root.dataset.universeActive = "true";
+    }
     this.render();
     this.busy = false;
 
