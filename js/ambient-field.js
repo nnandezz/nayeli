@@ -18,6 +18,8 @@ export class AmbientField {
     this.renderMode = "ambient";
     this.transitionStart = 0;
     this.transitionDuration = reducedMotion ? 2250 : 9370;
+    this.battleTrail = [[], []];
+    this.battleLastSample = [null, null];
     this.visible = !document.hidden;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -89,6 +91,8 @@ export class AmbientField {
     this.transitionStart = performance.now();
     this.transitionDuration = this.reducedMotion ? 2250 : 9370;
     this.intensityAnimation = null;
+    this.battleTrail = [[], []];
+    this.battleLastSample = [null, null];
     const completion = new Promise(resolve => { this.transitionResolve = resolve; });
     if (this.reducedMotion) {
       this.scheduleReducedTransitionFrame();
@@ -288,9 +292,9 @@ export class AmbientField {
 
     if (elapsed < battle) {
       const progress = elapsed / battle;
-      ctx.fillStyle = "rgba(2,5,4,.26)";
+      ctx.fillStyle = "rgba(2,5,4,.34)";
       ctx.fillRect(0, 0, w, h);
-      this.drawEnergyBattle(progress, motion);
+      this.drawEnergyBattle(progress, elapsed / 1000);
       return;
     }
 
@@ -374,8 +378,8 @@ export class AmbientField {
     const impact = Math.max(0, Math.min(1, (p - impactStart) / (1 - impactStart)));
     const finalRush = impact * impact * (3 - 2 * impact);
     const keys = [
-      [[.14, .33], [.77, .27], [.45, .78], [.82, .68], [.28, .22], [.72, .38], [.13, .48]],
-      [[.85, .68], [.23, .74], [.55, .18], [.18, .32], [.68, .74], [.29, .62], [.87, .52]],
+      [[.14, .35, .28], [.48, .16, .86], [.82, .25, .48], [.69, .66, .18], [.32, .8, .76], [.16, .53, .42], [.49, .29, .2], [.83, .67, .82], [.13, .48, .4]],
+      [[.85, .68, .78], [.52, .82, .3], [.18, .72, .68], [.34, .27, .18], [.78, .18, .65], [.84, .6, .32], [.53, .74, .82], [.17, .3, .24], [.87, .52, .62]],
     ];
     const colors = [[255, 42, 157], [35, 255, 131]];
     const pointAt = (orb, amount) => {
@@ -383,7 +387,7 @@ export class AmbientField {
         const q = Math.max(0, Math.min(1, (amount - impactStart) / (1 - impactStart)));
         const x = orb === 0 ? .13 + .37 * q : .87 - .37 * q;
         const y = .5 + (orb === 0 ? -1 : 1) * .075 * (1 - q);
-        return [x * w, y * h];
+        return [x * w, y * h, .5 + .12 * Math.sin(q * Math.PI)];
       }
       const path = keys[orb];
       const q = (amount / impactStart) * (path.length - 1);
@@ -396,51 +400,52 @@ export class AmbientField {
       const catmull = axis => .5 * ((2 * b[axis]) + (-a[axis] + c[axis]) * f + (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * f * f + (-a[axis] + 3 * b[axis] - 3 * c[axis] + d[axis]) * f * f * f);
       const dodge = 1 - amount / impactStart;
       return [
-        (catmull(0) + Math.sin(motion * 12 + orb * 2.7) * .009 * dodge) * w,
-        (catmull(1) + Math.sin(motion * 15 + orb * 1.9) * .014 * dodge) * h,
+        (catmull(0) + (Math.sin(motion * 5.1 + orb * 2.7) * .007 + Math.sin(motion * 9.3 + orb * 1.8) * .004) * dodge) * w,
+        (catmull(1) + (Math.sin(motion * 6.7 + orb * 1.9) * .011 + Math.sin(motion * 11.1 + orb * 2.2) * .005) * dodge) * h,
+        Math.max(0, Math.min(1, catmull(2) + Math.sin(motion * 3.8 + orb * 2.4) * .05 * dodge)),
       ];
     };
 
-    ctx.globalCompositeOperation = "screen";
+    const states = [];
     for (let orb = 0; orb < 2; orb++) {
-      const [x, y] = pointAt(orb, p);
-      const [previousX, previousY] = pointAt(orb, Math.max(0, p - .13));
-      const [r, g, b] = colors[orb];
-      const dx = x - previousX;
-      const dy = y - previousY;
-      const length = Math.max(1, Math.hypot(dx, dy));
-      const tailX = x - dx / length * minSide * (.12 + .2 * (1 - impact));
-      const tailY = y - dy / length * minSide * (.12 + .2 * (1 - impact));
-
-      // Wide colored wakes retain a short motion trail as the canvas gently clears each frame.
-      ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.quadraticCurveTo((tailX + previousX) / 2, (tailY + previousY) / 2, x, y);
-      ctx.strokeStyle = `rgba(${r},${g},${b},${.58 + impact * .28})`;
-      ctx.lineWidth = minSide * (.055 + impact * .045);
-      ctx.lineCap = "round";
-      ctx.shadowBlur = minSide * .12;
-      ctx.shadowColor = `rgb(${r},${g},${b})`;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.quadraticCurveTo((tailX + previousX) / 2, (tailY + previousY) / 2, x, y);
-      ctx.strokeStyle = `rgba(${r},${g},${b},.78)`;
-      ctx.lineWidth = minSide * (.022 + impact * .018);
-      ctx.shadowBlur = minSide * .07;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      const orbSize = minSide * (.065 + .085 * finalRush);
-      this.drawEnergyAura(x, y, orbSize, motion, orb, colors[orb], finalRush);
+      const [x, y, depth] = pointAt(orb, p);
+      const trail = this.battleTrail[orb];
+      const previous = this.battleLastSample[orb];
+      const delta = previous ? Math.max(.001, motion - previous.time) : 1 / 24;
+      const velocityX = previous ? (x - previous.x) / delta : 0;
+      const velocityY = previous ? (y - previous.y) / delta : 0;
+      const speed = Math.min(1.55, Math.hypot(velocityX, velocityY) / (minSide * 2.2));
+      const acceleration = previous ? Math.max(0, speed - previous.speed) : 0;
+      const sample = { x, y, depth, time: motion, speed };
+      if (!previous || motion - previous.time >= 1 / 50) trail.push(sample);
+      this.battleLastSample[orb] = sample;
+      while (trail.length && motion - trail[0].time > 1.5) trail.shift();
+      const velocityLength = Math.max(1, Math.hypot(velocityX, velocityY));
+      states.push({
+        x, y, depth, speed, acceleration,
+        directionX: velocityX / velocityLength,
+        directionY: velocityY / velocityLength,
+      });
     }
 
-    const [pinkX, pinkY] = pointAt(0, p);
-    const [greenX, greenY] = pointAt(1, p);
+    ctx.globalCompositeOperation = "screen";
+    for (let orb = 0; orb < 2; orb++) this.drawBattleTrail(orb, colors[orb], motion);
+
+    const [pinkX, pinkY] = states[0] ? [states[0].x, states[0].y] : [0, 0];
+    const [greenX, greenY] = states[1] ? [states[1].x, states[1].y] : [0, 0];
     const distance = Math.hypot(pinkX - greenX, pinkY - greenY);
     const closeness = 1 - Math.min(1, distance / (minSide * .52));
     const midX = (pinkX + greenX) * .5;
     const midY = (pinkY + greenY) * .5;
+
+    for (let orb = 0; orb < 2; orb++) {
+      const state = states[orb];
+      const energy = Math.max(finalRush, closeness * .72);
+      const depthScale = .72 + state.depth * .72;
+      const auraRadius = minSide * (.063 + .018 * state.speed + .082 * finalRush) * depthScale;
+      this.drawEnergyAura(state.x, state.y, auraRadius, motion, orb, colors[orb], energy, state.directionX, state.directionY, state.speed, state.acceleration);
+    }
+
     ctx.globalCompositeOperation = "screen";
     for (let wave = 0; wave < 3; wave++) {
       const waveRadius = minSide * (.035 + ((motion * .36 + wave * .34) % 1) * (.11 + closeness * .18));
@@ -474,21 +479,80 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
   }
 
-  drawEnergyAura(x, y, radius, motion, orb, color, compression) {
+  drawBattleTrail(orb, color, motion) {
+    const ctx = this.context;
+    const trail = this.battleTrail[orb];
+    if (trail.length < 2) return;
+    const minSide = Math.min(this.width, this.height);
+    const [r, g, b] = color;
+    const count = trail.length;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let band = 0; band < 4; band++) {
+      const start = Math.floor((count - 1) * band / 4);
+      const end = Math.min(count - 1, Math.max(start + 1, Math.floor((count - 1) * (band + 1) / 4)));
+      const fade = .2 + .8 * band / 3;
+      const makePath = () => {
+        ctx.beginPath();
+        for (let i = start; i <= end; i++) {
+          const sample = trail[i];
+          const before = trail[Math.max(start, i - 1)];
+          const after = trail[Math.min(end, i + 1)];
+          const dx = after.x - before.x;
+          const dy = after.y - before.y;
+          const length = Math.max(1, Math.hypot(dx, dy));
+          const turbulence = Math.sin(sample.time * 18 + orb * 2.4 + i * .31) * minSide * .008 * sample.speed;
+          const x = sample.x - dy / length * turbulence;
+          const y = sample.y + dx / length * turbulence;
+          if (i === start) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      };
+
+      makePath();
+      ctx.setLineDash(band === 0 ? [minSide * .025, minSide * .02] : []);
+      ctx.lineDashOffset = -motion * minSide * .18;
+      ctx.strokeStyle = `rgba(${r},${g},${b},${.1 + fade * .27})`;
+      ctx.lineWidth = minSide * (.018 + fade * .064) * (.78 + trail[Math.floor((start + end) / 2)].depth * .32);
+      ctx.shadowBlur = minSide * (.02 + fade * .075);
+      ctx.shadowColor = `rgb(${r},${g},${b})`;
+      ctx.stroke();
+
+      if (band >= 2) {
+        makePath();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${.18 + fade * .38})`;
+        ctx.lineWidth = minSide * (.01 + fade * .024);
+        ctx.shadowBlur = minSide * .04;
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  drawEnergyAura(x, y, radius, motion, orb, color, compression, directionX, directionY, speed, acceleration) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
     const [r, g, b] = color;
     const phase = motion * (orb ? 5.3 : 4.7) + orb * 2.1;
-    const haloRadius = radius * (3.3 + compression * .8);
-    const halo = ctx.createRadialGradient(x, y, radius * .08, x, y, haloRadius);
+    const flow = Math.min(1.7, speed + acceleration * 1.6);
+    const haloRadius = radius * (3.3 + compression * .8 + flow * .38);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(directionY, directionX));
+    ctx.scale(1 + flow * .3, 1 + flow * .08);
+    const halo = ctx.createRadialGradient(-radius * flow * .18, 0, radius * .08, -radius * flow * .18, 0, haloRadius);
     halo.addColorStop(0, `rgba(${r},${g},${b},.48)`);
     halo.addColorStop(.28, `rgba(${r},${g},${b},.27)`);
     halo.addColorStop(.68, `rgba(${r},${g},${b},.075)`);
     halo.addColorStop(1, `rgba(${r},${g},${b},0)`);
     ctx.fillStyle = halo;
-    ctx.fillRect(x - haloRadius, y - haloRadius, haloRadius * 2, haloRadius * 2);
+    ctx.fillRect(-haloRadius * 1.5, -haloRadius * 1.5, haloRadius * 3, haloRadius * 3);
+    ctx.restore();
 
     const points = 72;
     const edge = [];
@@ -496,7 +560,11 @@ export class AmbientField {
       const angle = i / points * Math.PI * 2;
       const turbulence = 1 + .17 * Math.sin(angle * 5 + phase * 1.2) + .105 * Math.sin(angle * 9 - phase * 1.7) + .055 * Math.sin(angle * 15 + phase * 2.1);
       const radiusAt = radius * turbulence;
-      edge.push([x + Math.cos(angle) * radiusAt, y + Math.sin(angle) * radiusAt * .88]);
+      const radialX = Math.cos(angle) * radiusAt;
+      const radialY = Math.sin(angle) * radiusAt * .88;
+      const rear = Math.max(0, -(Math.cos(angle) * directionX + Math.sin(angle) * directionY));
+      const drag = radius * flow * rear * (.2 + .1 * Math.sin(phase + angle * 3));
+      edge.push([x + radialX - directionX * drag, y + radialY - directionY * drag]);
     }
     ctx.beginPath();
     ctx.moveTo((edge[0][0] + edge[points - 1][0]) * .5, (edge[0][1] + edge[points - 1][1]) * .5);
@@ -513,10 +581,10 @@ export class AmbientField {
     body.addColorStop(.83, `rgba(${r},${g},${b},.58)`);
     body.addColorStop(1, `rgba(${r},${g},${b},0)`);
     ctx.fillStyle = body;
-    ctx.shadowBlur = radius * .72;
+    ctx.shadowBlur = radius * (.72 + flow * .16 + compression * .28);
     ctx.shadowColor = `rgb(${r},${g},${b})`;
     ctx.fill();
-    ctx.lineWidth = radius * .095;
+    ctx.lineWidth = radius * (.095 + flow * .035);
     ctx.strokeStyle = `rgba(${r},${g},${b},.9)`;
     ctx.shadowBlur = radius * .55;
     ctx.stroke();
@@ -526,16 +594,25 @@ export class AmbientField {
     ctx.globalCompositeOperation = "screen";
     for (let i = 0; i < 20; i++) {
       const angle = i * 2.399 + phase * .58;
-      const length = radius * (.62 + .64 * (.5 + .5 * Math.sin(i * 4.1 + phase * 1.9)));
-      const sx = x + Math.cos(angle) * radius * .2;
-      const sy = y + Math.sin(angle) * radius * .2;
-      const ex = x + Math.cos(angle + .08 * Math.sin(phase + i)) * length;
-      const ey = y + Math.sin(angle + .08 * Math.cos(phase + i)) * length * .92;
+      const curl = .38 + .4 * (.5 + .5 * Math.sin(i * 3.7 + phase * 1.4));
+      const length = radius * (1.12 + .48 * (.5 + .5 * Math.sin(i * 4.1 + phase * 1.9)) + flow * .28);
+      const sx = x + Math.cos(angle) * radius * .72;
+      const sy = y + Math.sin(angle) * radius * .66;
+      const exAngle = angle + curl * (i % 2 ? 1 : -1);
+      const rear = Math.max(0, -(Math.cos(exAngle) * directionX + Math.sin(exAngle) * directionY));
+      const ex = x + Math.cos(exAngle) * length - directionX * length * flow * rear * .58;
+      const ey = y + Math.sin(exAngle) * length * .9 - directionY * length * flow * rear * .58;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(x + Math.cos(angle + 1.1) * radius * .8, y + Math.sin(angle - .9) * radius * .9, ex, ey);
-      ctx.strokeStyle = `rgba(${r},${g},${b},${.22 + .34 * (.5 + .5 * Math.sin(phase * 2 + i))})`;
-      ctx.lineWidth = radius * (.025 + (i % 4) * .012);
+      ctx.bezierCurveTo(
+        x + Math.cos(angle + curl * .4) * radius * 1.18,
+        y + Math.sin(angle + curl * .4) * radius * .95,
+        x + Math.cos(exAngle - curl * .5) * length * .78 - directionX * radius * flow * .28,
+        y + Math.sin(exAngle - curl * .5) * length * .78 - directionY * radius * flow * .28,
+        ex, ey,
+      );
+      ctx.strokeStyle = `rgba(${r},${g},${b},${.28 + .42 * (.5 + .5 * Math.sin(phase * 2 + i))})`;
+      ctx.lineWidth = radius * (.025 + (i % 4) * .012 + flow * .018);
       ctx.lineCap = "round";
       ctx.shadowBlur = radius * .3;
       ctx.shadowColor = `rgb(${r},${g},${b})`;
@@ -548,8 +625,8 @@ export class AmbientField {
       const angle = i * 2.399 + phase * (.18 + (i % 5) * .025);
       const drift = .84 + .3 * (.5 + .5 * Math.sin(phase * 2.4 + i * 1.7));
       const distance = radius * drift;
-      const px = x + Math.cos(angle) * distance;
-      const py = y + Math.sin(angle) * distance * .9;
+      const px = x + Math.cos(angle) * distance - directionX * radius * flow * .24;
+      const py = y + Math.sin(angle) * distance * .9 - directionY * radius * flow * .24;
       const size = minSide * (.0017 + (i % 4) * .00075);
       ctx.beginPath();
       ctx.moveTo(px - Math.cos(angle) * size * 5, py - Math.sin(angle) * size * 5);
