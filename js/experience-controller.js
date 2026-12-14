@@ -1,3 +1,5 @@
+import { FULL_TRANSITION_DURATION_MS } from "./ambient-field.js";
+
 const ALLOWED_TRANSITIONS = {
   loading: ["invitation-transition", "guided-start-transition", "free-home-transition"],
   invitation: ["letter-transition"],
@@ -58,7 +60,7 @@ export class ExperienceController {
     this.onWelcomeTransitionStart = onWelcomeTransitionStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
-    this.welcomeTransitionDuration = reducedMotion ? 2250 : 15670;
+    this.welcomeTransitionDuration = reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.state = "loading";
     this.mode = null;
     this.busy = false;

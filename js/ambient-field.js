@@ -1,6 +1,6 @@
 /** Adaptive procedural color light with bounded rendering and visibility-aware scheduling. */
 const BATTLE_DURATION_MS = 11_500;
-const FULL_TRANSITION_DURATION_MS = 15_670;
+export const FULL_TRANSITION_DURATION_MS = 23_450;
 const BATTLE_SECONDS = BATTLE_DURATION_MS / 1000;
 const PINK_BIRTH_SECONDS = 3;
 const GREEN_ENTRY_SECONDS = .72;
@@ -43,6 +43,7 @@ export class AmbientField {
   constructor(canvas, { reducedMotion = false } = {}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d", { alpha: false, desynchronized: true });
+    this.vignette = canvas.parentElement?.querySelector(".ambient-vignette") ?? null;
     this.reducedMotion = reducedMotion;
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
     this.width = 0;
@@ -153,6 +154,7 @@ export class AmbientField {
     this.transitionStart = performance.now();
     this.transitionDuration = this.reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.intensityAnimation = null;
+    this.vignette?.style.removeProperty("opacity");
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
     this.particleCursor[0] = this.particleCursor[1] = 0;
@@ -308,10 +310,12 @@ export class AmbientField {
     const blackout = reduced ? 450 : 1000;
     const darknessHold = reduced ? 250 : 400;
     const battle = reduced ? 0 : BATTLE_DURATION_MS;
-    const blast = reduced ? 750 : 1000;
-    const whiteHold = reduced ? 70 : 120;
+    const fusion = reduced ? 0 : 1_800;
+    const zeroPoint = reduced ? 0 : 3_000;
+    const blast = reduced ? 750 : 1_400;
+    const whiteHold = reduced ? 70 : 2_700;
     const morph = reduced ? 730 : 1650;
-    const blastEnd = blackout + darknessHold + battle + blast;
+    const blastEnd = blackout + darknessHold + battle + fusion + zeroPoint + blast;
     const morphStart = blastEnd + whiteHold;
     const lavaStart = morphStart + morph;
     const ease = value => { const p = Math.max(0, Math.min(1, value)); return p * p * (3 - 2 * p); };
@@ -320,6 +324,7 @@ export class AmbientField {
       this.renderMode = "lava";
       this.transitionStart = timestamp;
       this.intensity = 1;
+      this.vignette?.style.removeProperty("opacity");
       this.paintLavaAndTransition(timestamp);
       this.transitionResolve?.();
       this.transitionResolve = null;
@@ -345,11 +350,6 @@ export class AmbientField {
 
     const elapsed = t - blackout - darknessHold;
     if (elapsed < 0) return;
-    if (reduced && elapsed < blast) {
-      this.drawBigBang(elapsed / blast);
-      return;
-    }
-
     if (elapsed < battle) {
       const progress = elapsed / battle;
       ctx.fillStyle = "rgba(0,0,0,.34)";
@@ -358,8 +358,26 @@ export class AmbientField {
       return;
     }
 
-    if (!reduced && elapsed < battle + blast) {
-      this.drawBigBang((elapsed - battle) / blast);
+    if (reduced && elapsed < blast) {
+      this.drawBigBang(elapsed / blast);
+      return;
+    }
+
+    if (!reduced && elapsed < battle + fusion) {
+      this.drawEnergyFusion((elapsed - battle) / fusion, timestamp / 1000);
+      return;
+    }
+
+    if (!reduced && elapsed < battle + fusion + zeroPoint) {
+      this.drawZeroPoint((elapsed - battle - fusion) / zeroPoint, timestamp / 1000);
+      return;
+    }
+
+    if ((!reduced && elapsed < battle + fusion + zeroPoint + blast) || (reduced && elapsed >= blast)) {
+      if (!reduced && !this.vignette?.style.opacity) this.vignette?.style.setProperty("opacity", "0");
+      const progress = reduced ? 1 : (elapsed - battle - fusion - zeroPoint) / blast;
+      if (reduced) this.drawBigBang(progress);
+      else this.drawZeroPointExplosion(progress, timestamp / 1000);
       return;
     }
 
@@ -369,6 +387,7 @@ export class AmbientField {
       return;
     }
 
+    this.vignette?.style.removeProperty("opacity");
     const reveal = ease((t - morphStart) / morph);
     ctx.fillStyle = "#020504";
     ctx.fillRect(0, 0, w, h);
@@ -448,13 +467,13 @@ export class AmbientField {
     if (motion < PINK_BIRTH_SECONDS) {
       const formation = smoothStep(motion / 2.7);
       const angle = motion * 1.8;
-      const radius = minSide * (.012 + formation * .032);
+      const radius = minSide * (.0015 + formation * .0425);
       pinkPoint[0] = w * (.255 + formation * .035) + Math.cos(angle) * radius;
       pinkPoint[1] = h * (.56 + Math.sin(angle * 1.27) * .045 * formation) + Math.sin(angle) * radius * .62;
       pinkPoint[2] = .34 + formation * .28;
       pink.present = true;
-      pink.scale = .055 + .945 * formation;
-      pink.opacity = .025 + .975 * smoothStep(motion / 1.55);
+      pink.scale = .012 + .988 * formation;
+      pink.opacity = .006 + .994 * smoothStep((motion - .08) / 2.55);
     } else if (motion < FIGHT_START) {
       const q = clamp((motion - PINK_BIRTH_SECONDS) / GREEN_ENTRY_SECONDS);
       const dash = 1 - Math.pow(1 - q, 3);
@@ -683,6 +702,7 @@ export class AmbientField {
     const brightG = Math.min(255, g + 75);
     const brightB = Math.min(255, b + 75);
     ctx.save();
+    ctx.globalAlpha *= state.opacity ?? 1;
     ctx.globalCompositeOperation = "screen";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -892,6 +912,231 @@ export class AmbientField {
     }
 
     ctx.restore();
+  }
+
+  drawEnergyFusion(progress, motion) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const p = smoothStep(progress);
+    const centerX = w * .5;
+    const centerY = h * .5;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalAlpha = 1 - p * .72;
+    this.drawBattleTrail(0, BATTLE_COLORS[0], motion);
+    this.drawBattleTrail(1, BATTLE_COLORS[1], motion);
+    ctx.restore();
+
+    const separation = minSide * .105 * Math.sin(p * Math.PI) * (1 - p * .25);
+    const orbit = motion * 3.8;
+    const radius = minSide * (.076 * (1 - p * .74) + .008);
+    const centers = [
+      [centerX - separation + Math.cos(orbit) * separation * .22, centerY + Math.sin(orbit) * separation * .28],
+      [centerX + separation - Math.cos(orbit) * separation * .22, centerY - Math.sin(orbit) * separation * .28],
+    ];
+    for (let orb = 0; orb < 2; orb++) {
+      const [x, y] = centers[orb];
+      this.drawEnergyAura(x, y, radius * (1 + .11 * Math.sin(motion * 12 + orb)), motion * 1.2, orb,
+        BATTLE_COLORS[orb], .62 + p * .36, Math.cos(orbit + orb * Math.PI), Math.sin(orbit + orb * Math.PI),
+        .85 + p * .55, p * .55, 1 - p * .16);
+    }
+
+    ctx.globalCompositeOperation = "screen";
+    for (let band = 0; band < 4; band++) {
+      const color = BATTLE_COLORS[band % 2];
+      const twist = motion * (2.1 + band * .24) + band * Math.PI * .5;
+      const spread = separation * (.45 + band * .16) * (1 - p * .7);
+      ctx.beginPath();
+      ctx.moveTo(centerX - spread, centerY + Math.sin(twist) * spread * .3);
+      ctx.bezierCurveTo(centerX + Math.cos(twist) * minSide * .12, centerY - spread * 1.3,
+        centerX - Math.cos(twist * .8) * minSide * .12, centerY + spread * 1.3, centerX + spread, centerY);
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.55 - p * .12})`;
+      ctx.lineWidth = minSide * (.025 - p * .008);
+      ctx.lineCap = "round";
+      ctx.shadowBlur = minSide * .055;
+      ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.stroke();
+    }
+    const impact = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius * 2.3);
+    impact.addColorStop(0, `rgba(255,255,255,${.72 - p * .2})`);
+    impact.addColorStop(.24, `rgba(255,151,213,${.5 - p * .12})`);
+    impact.addColorStop(.58, `rgba(110,255,177,${.32 - p * .08})`);
+    impact.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = impact;
+    ctx.fillRect(centerX - radius * 2.3, centerY - radius * 2.3, radius * 4.6, radius * 4.6);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.shadowBlur = 0;
+  }
+
+  drawZeroPoint(progress, motion) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const p = clamp(progress);
+    const pulse = .5 + .5 * Math.sin(motion * (5 + p * 13));
+    const radius = minSide * (.035 + .135 * smoothStep(p) + pulse * (.006 + p * .022));
+    const x = w * .5;
+    const y = h * .5;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(0,0,0,.19)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "screen";
+
+    const space = ctx.createRadialGradient(x, y, radius * .55, x, y, radius * (2.5 + p * 1.3));
+    space.addColorStop(0, `rgba(255,255,255,${.5 + p * .34})`);
+    space.addColorStop(.24, `rgba(255,54,164,${.38 + p * .32})`);
+    space.addColorStop(.5, `rgba(48,255,143,${.34 + p * .3})`);
+    space.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = space;
+    ctx.fillRect(x - radius * 4, y - radius * 4, radius * 8, radius * 8);
+
+    for (let layer = 0; layer < 3; layer++) {
+      const spin = motion * (layer % 2 ? -1.7 : 2.3) + layer * 1.9;
+      const rx = radius * (1.1 + layer * .31 + pulse * .08);
+      const ry = rx * (.72 + .12 * Math.sin(spin));
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, spin * .18, spin, spin + Math.PI * (1.48 + p * .42));
+      const color = BATTLE_COLORS[layer % 2];
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.58 + p * .3})`;
+      ctx.lineWidth = radius * (.055 - layer * .009);
+      ctx.shadowBlur = radius * .34;
+      ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.stroke();
+    }
+
+    const points = this.lowPower ? 32 : 48;
+    ctx.beginPath();
+    for (let i = 0; i <= points; i++) {
+      const angle = i / points * Math.PI * 2;
+      const turbulence = 1 + .14 * Math.sin(angle * 5 + motion * 5) + .09 * Math.sin(angle * 9 - motion * 7) + .06 * Math.sin(angle * 13 + motion * 3);
+      const r = radius * turbulence;
+      const px = x + Math.cos(angle) * r;
+      const py = y + Math.sin(angle) * r * .86;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const core = ctx.createRadialGradient(x - radius * .25, y - radius * .24, radius * .02, x, y, radius * 1.15);
+    core.addColorStop(0, `rgba(255,255,255,${.98 - pulse * .12})`);
+    core.addColorStop(.23, `rgba(255,159,216,${.95 - p * .12})`);
+    core.addColorStop(.49, `rgba(228,54,169,${.93 - p * .13})`);
+    core.addColorStop(.73, `rgba(48,224,144,${.9 - p * .1})`);
+    core.addColorStop(1, "rgba(34,255,145,0)");
+    ctx.fillStyle = core;
+    ctx.shadowBlur = radius * (.8 + p * .8);
+    ctx.shadowColor = "#ed5dab";
+    ctx.fill();
+
+    const lashCount = this.lowPower ? 4 : 7;
+    for (let lash = 0; lash < lashCount; lash++) {
+      const angle = lash * LIGHTNING_GOLDEN_ANGLE + motion * (1.3 + p * 1.7);
+      const length = radius * (1.35 + p * 2.4) * (.72 + .28 * Math.sin(motion * 11 + lash * 2));
+      const color = BATTLE_COLORS[(lash + Math.floor(motion * 2)) % 2];
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * radius * .72, y + Math.sin(angle) * radius * .72);
+      ctx.quadraticCurveTo(x + Math.cos(angle + .42) * length * .6, y + Math.sin(angle - .31) * length * .58,
+        x + Math.cos(angle + .12 * Math.sin(motion * 9 + lash)) * length,
+        y + Math.sin(angle + .15 * Math.cos(motion * 8 + lash)) * length);
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.58 + .36 * pulse})`;
+      ctx.lineWidth = radius * (.025 + .018 * pulse);
+      ctx.lineCap = "round";
+      ctx.shadowBlur = radius * .28;
+      ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.shadowBlur = 0;
+  }
+
+  drawZeroPointExplosion(progress, motion) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const maxSide = Math.max(w, h);
+    const p = clamp(progress);
+    const x = w * .5;
+    const y = h * .5;
+    if (p >= .94) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "screen";
+    const squeeze = p < .2 ? 1 - smoothStep(p / .2) * .88 : .12 + .88 * smoothStep((p - .2) / .16);
+    const radius = minSide * (.15 + .035 * Math.sin(motion * 24)) * squeeze;
+
+    if (p < .38) {
+      const impactScale = Math.max(.035, squeeze);
+      this.drawEnergyAura(x, y, radius * impactScale, motion * 1.6, 0, BATTLE_COLORS[0], 1, 1, 0, 1.4, 1.2, 1);
+      this.drawEnergyAura(x, y, radius * impactScale * .82, motion * 1.6, 1, BATTLE_COLORS[1], 1, -1, 0, 1.4, 1.2, .92);
+      ctx.globalCompositeOperation = "screen";
+    }
+
+    const expansion = smoothStep((p - .12) / .76);
+    const waveRadius = maxSide * 1.52 * expansion;
+    for (let ring = 0; ring < 3; ring++) {
+      const ringProgress = clamp(expansion - ring * .19);
+      const r = maxSide * 1.52 * ringProgress;
+      if (r <= 0) continue;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * h / w, Math.sin(motion * 2 + ring) * .04, 0, Math.PI * 2);
+      const color = BATTLE_COLORS[ring % 2];
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.54 * (1 - ringProgress)})`;
+      ctx.lineWidth = minSide * (.045 * (1 - ringProgress) + .006);
+      ctx.shadowBlur = minSide * .09;
+      ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.stroke();
+    }
+
+    const glowRadius = Math.max(radius, waveRadius);
+    const blast = ctx.createRadialGradient(x, y, radius * .02, x, y, glowRadius);
+    blast.addColorStop(0, `rgba(255,255,255,${.98 - p * .06})`);
+    blast.addColorStop(.1, `rgba(255,201,232,${.98 - p * .16})`);
+    blast.addColorStop(.28, `rgba(255,55,166,${.86 * (1 - p * .35)})`);
+    blast.addColorStop(.48, `rgba(44,255,149,${.74 * (1 - p * .32)})`);
+    blast.addColorStop(.72, `rgba(236,120,207,${.46 * (1 - p * .24)})`);
+    blast.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = blast;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let ray = 0; ray < 18; ray++) {
+      const angle = ray * LIGHTNING_GOLDEN_ANGLE + motion * .13;
+      const start = radius * (.22 + (ray % 4) * .055);
+      const end = Math.max(start + 1, waveRadius * (.72 + seededUnit(ray, 3) * .42));
+      const color = BATTLE_COLORS[ray % 2];
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * start, y + Math.sin(angle) * start);
+      ctx.quadraticCurveTo(x + Math.cos(angle + .035 * Math.sin(motion * 11 + ray)) * (start + end) * .52,
+        y + Math.sin(angle + .03 * Math.cos(motion * 8 + ray)) * (start + end) * .52,
+        x + Math.cos(angle) * end, y + Math.sin(angle) * end);
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.7 * (1 - p * .48)})`;
+      ctx.lineWidth = minSide * (.012 + (ray % 3) * .006) * (1 - p * .45);
+      ctx.shadowBlur = minSide * .055;
+      ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.stroke();
+    }
+
+    const white = smoothStep((p - .67) / .27);
+    if (white > 0) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = `rgba(255,255,255,${white})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.shadowBlur = 0;
   }
 
   drawBigBang(progress) {
