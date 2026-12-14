@@ -1,6 +1,8 @@
 import { AmbientField } from "./ambient-field.js";
 import { ExperienceController } from "./experience-controller.js";
 import { runLoadingSequence } from "./loading-sequence.js";
+import { ProgressStore } from "./progress-store.js";
+import { STORY_PHASES } from "./phase-registry.js";
 
 const root = document.querySelector("#experience");
 const loadingScreen = document.querySelector("#loading-screen");
@@ -14,24 +16,41 @@ const progress = document.querySelector("#progress-track");
 const openButton = document.querySelector("#open-gift");
 const continueButton = document.querySelector("#continue-button");
 const letterScroll = document.querySelector("#letter-scroll");
+const freeIndex = document.querySelector("#free-index");
+const phaseIndex = document.querySelector("#phase-index");
+const reopenLetterButton = document.querySelector("#reopen-letter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
+const progressStore = new ProgressStore();
 const controller = new ExperienceController({
   root,
   loadingScreen,
   invitationScreen,
   letterScreen,
   experienceStage,
+  freeIndex,
+  phaseIndex,
+  reopenLetterButton,
   letterScroll,
   openButton,
-  continueButton,
-  onLetterStart: () => ambience.start(),
+  letterActionButton: continueButton,
+  progressStore,
+  phases: STORY_PHASES,
+  onEnvironmentStart: () => ambience.start(),
+  onPhaseChange: (phase, mode) => {
+    experienceStage.dataset.mode = mode;
+    experienceStage.dataset.phase = phase.id;
+  },
   reducedMotion,
 });
 
 openButton.addEventListener("click", () => { void controller.openGift(); });
-continueButton.addEventListener("click", () => { void controller.continueExperience(); });
+continueButton.addEventListener("click", () => {
+  if (controller.state === "letter") void controller.continueWelcome();
+  else if (controller.state === "free-letter") void controller.closeFreeLetter();
+});
+reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 await ambience.prepare();
 await runLoadingSequence({
@@ -41,4 +60,4 @@ await runLoadingSequence({
   value,
   progress,
 });
-await controller.presentInvitation();
+await controller.presentAfterLoad(progressStore.getEntryRoute());

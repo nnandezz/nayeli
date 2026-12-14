@@ -1,85 +1,206 @@
-const NEXT_STATE = new Map([
-  ["loading", "invitation-transition"],
-  ["invitation-transition", "invitation"],
-  ["invitation", "letter-transition"],
-  ["letter-transition", "letter"],
-  ["letter", "experience-transition"],
-  ["experience-transition", "experience"],
-]);
+const ALLOWED_TRANSITIONS = {
+  loading: ["invitation-transition", "guided-start-transition", "free-home-transition"],
+  invitation: ["letter-transition"],
+  letter: ["welcome-guided-transition"],
+  guided: ["guided-phase-transition", "free-home-transition"],
+  "free-home": ["free-letter-transition", "free-phase-transition"],
+  "free-phase": ["free-letter-transition", "free-phase-transition"],
+  "free-letter": ["free-letter-closing"],
+};
 
-const VISIBLE_SCREENS = {
+const SETTLED_STATE = {
+  "invitation-transition": "invitation",
+  "letter-transition": "letter",
+  "welcome-guided-transition": "guided",
+  "guided-start-transition": "guided",
+  "guided-phase-transition": "guided",
+  "free-home-transition": "free-home",
+  "free-phase-transition": "free-phase",
+  "free-letter-transition": "free-letter",
+};
+
+const VISIBLE = {
   loading: ["loading"],
   "invitation-transition": ["invitation"],
   invitation: ["invitation"],
   "letter-transition": ["invitation", "letter"],
   letter: ["letter"],
-  "experience-transition": ["letter"],
-  experience: [],
+  "welcome-guided-transition": ["letter", "stage"],
+  "guided-start-transition": ["stage"],
+  guided: ["stage"],
+  "guided-phase-transition": ["stage"],
+  "free-home-transition": ["stage", "index"],
+  "free-home": ["stage", "index"],
+  "free-phase-transition": ["stage", "index"],
+  "free-phase": ["stage", "index"],
+  "free-letter-transition": ["stage", "index", "letter"],
+  "free-letter": ["stage", "index", "letter"],
+  "free-letter-closing": ["stage", "index", "letter"],
 };
-
-const INTERACTIVE_STATE = new Map([
-  ["invitation", "invitation"],
-  ["letter", "letter"],
-]);
 
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, loadingScreen, invitationScreen, letterScreen, experienceStage, letterScroll, openButton, continueButton, onLetterStart, reducedMotion = false }) {
+  constructor({ root, loadingScreen, invitationScreen, letterScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, progressStore, phases = [], onEnvironmentStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
-    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen };
+    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
+    this.freeIndex = freeIndex;
+    this.phaseIndex = phaseIndex;
+    this.reopenLetterButton = reopenLetterButton;
     this.letterScroll = letterScroll;
     this.openButton = openButton;
-    this.continueButton = continueButton;
-    this.onLetterStart = onLetterStart;
+    this.letterActionButton = letterActionButton;
+    this.progressStore = progressStore;
+    this.phases = [...phases];
+    this.onEnvironmentStart = onEnvironmentStart;
+    this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
     this.state = "loading";
+    this.mode = null;
     this.busy = false;
+    this.currentPhaseId = null;
+    this.letterReturnState = null;
+    this.phaseButtons = [];
+    this.buildPhaseIndex();
     this.render();
+  }
+
+  buildPhaseIndex() {
+    this.phaseIndex.replaceChildren();
+    this.phaseButtons = this.phases.map(phase => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.className = "phase-index-link";
+      button.type = "button";
+      button.textContent = phase.title;
+      button.addEventListener("click", () => { void this.selectPhase(phase.id); });
+      item.append(button);
+      this.phaseIndex.append(item);
+      return button;
+    });
   }
 
   render() {
     this.root.dataset.state = this.state;
-    const visible = new Set(VISIBLE_SCREENS[this.state]);
-    const interactive = INTERACTIVE_STATE.get(this.state);
+    this.root.dataset.mode = this.mode || "none";
+    const visible = new Set(VISIBLE[this.state] || []);
+    const interactiveScreen = this.state === "invitation" ? "invitation"
+      : this.state === "letter" || this.state === "free-letter" ? "letter"
+        : this.state === "free-home" || this.state === "free-phase" ? "index" : null;
 
     for (const [name, screen] of Object.entries(this.screens)) {
       const isVisible = visible.has(name);
-      screen.inert = !isVisible || interactive !== name;
+      screen.inert = !isVisible || (name !== "stage" && name !== interactiveScreen);
       screen.setAttribute("aria-hidden", String(!isVisible));
     }
 
-    const invitationEnabled = interactive === "invitation";
-    const letterEnabled = interactive === "letter";
+    const invitationEnabled = interactiveScreen === "invitation";
+    const letterEnabled = interactiveScreen === "letter";
+    const indexEnabled = interactiveScreen === "index";
     this.openButton.disabled = !invitationEnabled;
-    this.continueButton.disabled = !letterEnabled;
+    this.letterActionButton.disabled = !letterEnabled;
     this.letterScroll.tabIndex = letterEnabled ? 0 : -1;
-    this.experienceStage.inert = this.state !== "experience";
-    this.experienceStage.setAttribute("aria-hidden", String(this.state !== "experience"));
+    this.letterActionButton.querySelector("span").textContent = ["free-letter", "free-letter-closing"].includes(this.state) ? "Cerrar" : "Continuar";
+    this.reopenLetterButton.disabled = !indexEnabled;
+    for (const button of this.phaseButtons) button.disabled = !indexEnabled;
+
+    const stageEnabled = this.state === "guided" || this.state === "free-phase";
+    this.experienceStage.inert = !stageEnabled;
+    this.experienceStage.setAttribute("aria-hidden", String(!visible.has("stage")));
   }
 
-  async advance(expectedState) {
-    if (this.busy || this.state !== expectedState) return;
-    const transitionalState = NEXT_STATE.get(this.state);
-    if (!transitionalState) return;
+  async transition(from, transitionalState, settledState, { before, after } = {}) {
+    if (this.busy || this.state !== from) return false;
+    if (!ALLOWED_TRANSITIONS[from]?.includes(transitionalState)) return false;
+    const expectedSettledState = SETTLED_STATE[transitionalState];
+    if (expectedSettledState && expectedSettledState !== settledState) return false;
 
     this.busy = true;
     this.state = transitionalState;
-    if (transitionalState === "letter-transition") this.onLetterStart?.();
+    before?.();
     this.render();
     await wait(this.duration);
-
-    const settledState = NEXT_STATE.get(this.state);
-    if (settledState) this.state = settledState;
+    this.state = settledState;
     this.render();
     this.busy = false;
 
-    if (this.state === "letter") this.letterScroll.focus({ preventScroll: true });
-    if (this.state === "experience") this.experienceStage.focus({ preventScroll: true });
+    if (this.state === "letter" || this.state === "free-letter") this.letterScroll.focus({ preventScroll: true });
+    after?.();
+    return true;
   }
 
-  presentInvitation() { return this.advance("loading"); }
-  openGift() { return this.advance("invitation"); }
-  continueExperience() { return this.advance("letter"); }
+  startGuidedMode() {
+    this.mode = "guided";
+    this.currentPhaseId = this.phases[0]?.id ?? null;
+    this.experienceStage.dataset.phase = this.currentPhaseId || "";
+    if (this.currentPhaseId) this.onPhaseChange?.(this.phases[0], "guided");
+  }
+
+  async presentAfterLoad(route) {
+    if (route === "free") {
+      this.mode = "free";
+      this.currentPhaseId = null;
+      this.onEnvironmentStart?.();
+      return this.transition("loading", "free-home-transition", "free-home");
+    }
+    if (route === "guided") {
+      this.startGuidedMode();
+      this.onEnvironmentStart?.();
+      return this.transition("loading", "guided-start-transition", "guided");
+    }
+    return this.transition("loading", "invitation-transition", "invitation");
+  }
+
+  openGift() {
+    return this.transition("invitation", "letter-transition", "letter", { before: () => this.onEnvironmentStart?.() });
+  }
+
+  continueWelcome() {
+    if (this.state !== "letter") return Promise.resolve(false);
+    this.progressStore.markWelcomeLetterClosed();
+    this.startGuidedMode();
+    return this.transition("letter", "welcome-guided-transition", "guided");
+  }
+
+  openLetterFromIndex() {
+    if (this.state !== "free-home" && this.state !== "free-phase") return Promise.resolve(false);
+    this.letterReturnState = this.state;
+    this.letterReturnFocus = document.activeElement;
+    return this.transition(this.state, "free-letter-transition", "free-letter");
+  }
+
+  closeFreeLetter() {
+    if (this.state !== "free-letter" || !["free-home", "free-phase"].includes(this.letterReturnState)) return Promise.resolve(false);
+    return this.transition("free-letter", "free-letter-closing", this.letterReturnState, {
+      after: () => this.letterReturnFocus?.focus({ preventScroll: true }),
+    });
+  }
+
+  selectPhase(phaseId) {
+    if (!["free-home", "free-phase"].includes(this.state)) return Promise.resolve(false);
+    const phase = this.phases.find(item => item.id === phaseId);
+    if (!phase || !this.progressStore.getProgress().freeModeUnlocked) return Promise.resolve(false);
+    const from = this.state;
+    this.currentPhaseId = phase.id;
+    this.experienceStage.dataset.phase = phase.id;
+    this.mode = "free";
+    return this.transition(from, "free-phase-transition", "free-phase", { before: () => this.onPhaseChange?.(phase, "free") });
+  }
+
+  advanceGuidedPhase() {
+    if (this.state !== "guided" || this.busy || !this.currentPhaseId) return Promise.resolve(false);
+    const index = this.phases.findIndex(item => item.id === this.currentPhaseId);
+    if (index < 0) return Promise.resolve(false);
+    const nextPhase = this.phases[index + 1];
+    if (nextPhase) {
+      this.currentPhaseId = nextPhase.id;
+      this.experienceStage.dataset.phase = nextPhase.id;
+      return this.transition("guided", "guided-phase-transition", "guided", { before: () => this.onPhaseChange?.(nextPhase, "guided") });
+    }
+
+    this.progressStore.completeGuidedStory();
+    this.mode = "free";
+    return this.transition("guided", "free-home-transition", "free-home");
+  }
 }
