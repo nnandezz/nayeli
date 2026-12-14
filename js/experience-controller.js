@@ -5,6 +5,7 @@ const ALLOWED_TRANSITIONS = {
   invitation: ["letter-transition"],
   letter: ["welcome-guided-transition"],
   guided: ["guided-phase-transition", "free-home-transition"],
+  "world-welcome": ["world-descent-transition"],
   "free-home": ["free-letter-transition", "free-phase-transition"],
   "free-phase": ["free-letter-transition", "free-phase-transition"],
   "free-letter": ["free-letter-closing"],
@@ -13,8 +14,9 @@ const ALLOWED_TRANSITIONS = {
 const SETTLED_STATE = {
   "invitation-transition": "invitation",
   "letter-transition": "letter",
-  "welcome-guided-transition": "guided",
-  "guided-start-transition": "guided",
+  "welcome-guided-transition": "world-welcome",
+  "guided-start-transition": "world-welcome",
+  "world-descent-transition": "guided",
   "guided-phase-transition": "guided",
   "free-home-transition": "free-home",
   "free-phase-transition": "free-phase",
@@ -28,7 +30,9 @@ const VISIBLE = {
   "letter-transition": ["invitation", "letter"],
   letter: ["letter"],
   "welcome-guided-transition": ["letter", "stage"],
-  "guided-start-transition": ["stage"],
+  "guided-start-transition": ["welcome"],
+  "world-welcome": ["welcome"],
+  "world-descent-transition": ["welcome", "stage"],
   guided: ["stage"],
   "guided-phase-transition": ["stage"],
   "free-home-transition": ["stage", "index"],
@@ -43,9 +47,9 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, loadingScreen, invitationScreen, letterScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, loadingScreen, invitationScreen, letterScreen, welcomeScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
-    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, stage: experienceStage, index: freeIndex };
+    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
     this.freeIndex = freeIndex;
     this.phaseIndex = phaseIndex;
@@ -53,6 +57,7 @@ export class ExperienceController {
     this.letterScroll = letterScroll;
     this.openButton = openButton;
     this.letterActionButton = letterActionButton;
+    this.welcomeActionButton = welcomeActionButton;
     this.progressStore = progressStore;
     this.phases = [...phases];
     this.onEnvironmentStart = onEnvironmentStart;
@@ -60,6 +65,7 @@ export class ExperienceController {
     this.onWelcomeTransitionStart = onWelcomeTransitionStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
+    this.worldDescentDuration = reducedMotion ? 450 : 1650;
     this.welcomeTransitionDuration = reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.state = "loading";
     this.mode = null;
@@ -92,6 +98,7 @@ export class ExperienceController {
     const visible = new Set(VISIBLE[this.state] || []);
     const interactiveScreen = this.state === "invitation" ? "invitation"
       : this.state === "letter" || this.state === "free-letter" ? "letter"
+        : this.state === "world-welcome" ? "welcome"
         : this.state === "free-home" || this.state === "free-phase" ? "index" : null;
 
     for (const [name, screen] of Object.entries(this.screens)) {
@@ -105,6 +112,7 @@ export class ExperienceController {
     const indexEnabled = interactiveScreen === "index";
     this.openButton.disabled = !invitationEnabled;
     this.letterActionButton.disabled = !letterEnabled;
+    this.welcomeActionButton.disabled = interactiveScreen !== "welcome";
     this.letterScroll.tabIndex = letterEnabled ? 0 : -1;
     this.letterActionButton.querySelector("span").textContent = ["free-letter", "free-letter-closing"].includes(this.state) ? "Cerrar" : "Continuar";
     this.reopenLetterButton.disabled = !indexEnabled;
@@ -132,6 +140,7 @@ export class ExperienceController {
     this.busy = false;
 
     if (this.state === "letter" || this.state === "free-letter") this.letterScroll.focus({ preventScroll: true });
+    if (this.state === "world-welcome") this.welcomeActionButton.focus({ preventScroll: true });
     after?.();
     return true;
   }
@@ -151,9 +160,9 @@ export class ExperienceController {
       return this.transition("loading", "free-home-transition", "free-home");
     }
     if (route === "guided") {
-      this.startGuidedMode();
+      this.mode = "guided";
       this.onExperienceStart?.();
-      return this.transition("loading", "guided-start-transition", "guided");
+      return this.transition("loading", "guided-start-transition", "world-welcome");
     }
     return this.transition("loading", "invitation-transition", "invitation");
   }
@@ -165,10 +174,20 @@ export class ExperienceController {
   continueWelcome() {
     if (this.state !== "letter") return Promise.resolve(false);
     this.progressStore.markWelcomeLetterClosed();
-    this.startGuidedMode();
-    return this.transition("letter", "welcome-guided-transition", "guided", {
+    this.mode = "guided";
+    return this.transition("letter", "welcome-guided-transition", "world-welcome", {
       duration: this.welcomeTransitionDuration,
       before: () => this.onWelcomeTransitionStart?.(),
+    });
+  }
+
+  beginWorld() {
+    if (this.busy || this.state !== "world-welcome") return Promise.resolve(false);
+    this.startGuidedMode();
+    return this.transition("world-welcome", "world-descent-transition", "guided", {
+      duration: this.worldDescentDuration,
+      before: () => { this.root.dataset.worldEntered = "true"; },
+      after: () => this.experienceStage.focus({ preventScroll: true }),
     });
   }
 

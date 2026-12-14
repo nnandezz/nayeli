@@ -8,6 +8,7 @@ const root = document.querySelector("#experience");
 const loadingScreen = document.querySelector("#loading-screen");
 const invitationScreen = document.querySelector("#invitation-screen");
 const letterScreen = document.querySelector("#letter-screen");
+const welcomeScreen = document.querySelector("#world-welcome-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -15,6 +16,7 @@ const value = document.querySelector("#progress-value");
 const progress = document.querySelector("#progress-track");
 const openButton = document.querySelector("#open-gift");
 const continueButton = document.querySelector("#continue-button");
+const startButton = document.querySelector("#start-experience");
 const letterScroll = document.querySelector("#letter-scroll");
 const freeIndex = document.querySelector("#free-index");
 const phaseIndex = document.querySelector("#phase-index");
@@ -28,6 +30,7 @@ const controller = new ExperienceController({
   loadingScreen,
   invitationScreen,
   letterScreen,
+  welcomeScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -35,6 +38,7 @@ const controller = new ExperienceController({
   letterScroll,
   openButton,
   letterActionButton: continueButton,
+  welcomeActionButton: startButton,
   progressStore,
   phases: STORY_PHASES,
   onEnvironmentStart: () => ambience.setIntensity(0),
@@ -52,6 +56,7 @@ continueButton.addEventListener("click", () => {
   if (controller.state === "letter") void controller.continueWelcome();
   else if (controller.state === "free-letter") void controller.closeFreeLetter();
 });
+startButton.addEventListener("click", () => { void controller.beginWorld(); });
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 await ambience.prepare();
