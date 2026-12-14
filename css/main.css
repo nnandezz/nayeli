@@ -119,6 +119,30 @@ body {
 .experience[data-state="free-letter"] .ambient-reflection,
 .experience[data-state="free-letter-closing"] .ambient-reflection { opacity: .42; }
 
+.experience[data-state="welcome-guided-transition"] .ambient-vignette,
+.experience[data-state="guided-start-transition"] .ambient-vignette,
+.experience[data-state="guided"] .ambient-vignette,
+.experience[data-state="guided-phase-transition"] .ambient-vignette,
+.experience[data-state="free-home-transition"] .ambient-vignette,
+.experience[data-state="free-home"] .ambient-vignette,
+.experience[data-state="free-phase-transition"] .ambient-vignette,
+.experience[data-state="free-phase"] .ambient-vignette,
+.experience[data-state="free-letter-transition"] .ambient-vignette,
+.experience[data-state="free-letter"] .ambient-vignette,
+.experience[data-state="free-letter-closing"] .ambient-vignette { opacity: .2; }
+
+.experience[data-state="welcome-guided-transition"] .ambient-reflection,
+.experience[data-state="guided-start-transition"] .ambient-reflection,
+.experience[data-state="guided"] .ambient-reflection,
+.experience[data-state="guided-phase-transition"] .ambient-reflection,
+.experience[data-state="free-home-transition"] .ambient-reflection,
+.experience[data-state="free-home"] .ambient-reflection,
+.experience[data-state="free-phase-transition"] .ambient-reflection,
+.experience[data-state="free-phase"] .ambient-reflection,
+.experience[data-state="free-letter-transition"] .ambient-reflection,
+.experience[data-state="free-letter"] .ambient-reflection,
+.experience[data-state="free-letter-closing"] .ambient-reflection { opacity: .26; }
+
 .screen-layer {
   position: absolute;
   z-index: 3;
