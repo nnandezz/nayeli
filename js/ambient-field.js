@@ -94,6 +94,16 @@ export class AmbientField {
     this.resize();
   }
 
+  runAudio(method, first, second, third, fourth) {
+    try {
+      const audio = this.sequenceAudio;
+      const result = audio?.[method]?.(first, second, third, fourth);
+      result?.catch?.(() => audio?.disable?.());
+    } catch {
+      try { this.sequenceAudio?.disable?.(); } catch {}
+    }
+  }
+
   resize() {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -157,7 +167,7 @@ export class AmbientField {
     this.transitionStart = performance.now();
     this.transitionDuration = this.reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.intensityAnimation = null;
-    this.sequenceAudio.start();
+    this.runAudio("start");
     this.vignette?.style.removeProperty("opacity");
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
@@ -213,6 +223,7 @@ export class AmbientField {
 
   updateVisibility() {
     this.visible = !document.hidden;
+    this.runAudio("setVisible", this.visible);
     if (!this.visible) {
       this.pausedAt = performance.now();
       if (this.frame) cancelAnimationFrame(this.frame);
@@ -325,7 +336,7 @@ export class AmbientField {
     const ease = value => { const p = Math.max(0, Math.min(1, value)); return p * p * (3 - 2 * p); };
 
     if (this.renderMode === "transition" && t >= lavaStart) {
-      this.sequenceAudio.enterPhase("universe");
+      this.runAudio("enterPhase", "universe");
       this.renderMode = "lava";
       this.transitionStart = timestamp;
       this.intensity = 1;
@@ -337,7 +348,7 @@ export class AmbientField {
     }
 
     if (this.renderMode === "lava") {
-      this.sequenceAudio.enterPhase("universe");
+      this.runAudio("enterPhase", "universe");
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "#04120d";
       ctx.fillRect(0, 0, w, h);
@@ -349,7 +360,7 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
 
     if (t < blackout) {
-      this.sequenceAudio.enterPhase("blackout");
+      this.runAudio("enterPhase", "blackout");
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, w, h);
       return;
@@ -357,11 +368,11 @@ export class AmbientField {
 
     const elapsed = t - blackout - darknessHold;
     if (elapsed < 0) {
-      this.sequenceAudio.enterPhase("blackout");
+      this.runAudio("enterPhase", "blackout");
       return;
     }
     if (elapsed < battle) {
-      this.sequenceAudio.enterPhase("battle");
+      this.runAudio("enterPhase", "battle");
       const progress = elapsed / battle;
       ctx.fillStyle = "rgba(0,0,0,.34)";
       ctx.fillRect(0, 0, w, h);
@@ -370,8 +381,8 @@ export class AmbientField {
     }
 
     if (reduced && elapsed < blast) {
-      this.sequenceAudio.enterPhase("explosion");
-      this.sequenceAudio.updateExplosion(elapsed / blast);
+      this.runAudio("enterPhase", "explosion");
+      this.runAudio("updateExplosion", elapsed / blast);
       this.drawBigBang(elapsed / blast);
       return;
     }
@@ -379,8 +390,8 @@ export class AmbientField {
     if (!reduced && elapsed < battle + fusion) {
       const progress = (elapsed - battle) / fusion;
       const motion = elapsed / 1000;
-      this.sequenceAudio.enterPhase("fusion");
-      this.sequenceAudio.updateFusion(progress);
+      this.runAudio("enterPhase", "fusion");
+      this.runAudio("updateFusion", progress);
       this.drawEnergyFusion(progress, motion);
       return;
     }
@@ -388,8 +399,8 @@ export class AmbientField {
     if (!reduced && elapsed < battle + fusion + zeroPoint) {
       const progress = (elapsed - battle - fusion) / zeroPoint;
       const motion = elapsed / 1000;
-      this.sequenceAudio.enterPhase("zero-point");
-      this.sequenceAudio.updateZeroPoint(progress, motion);
+      this.runAudio("enterPhase", "zero-point");
+      this.runAudio("updateZeroPoint", progress, motion);
       this.drawZeroPoint(progress, motion);
       return;
     }
@@ -397,8 +408,8 @@ export class AmbientField {
     if ((!reduced && elapsed < battle + fusion + zeroPoint + blast) || (reduced && elapsed >= blast)) {
       const progress = reduced ? 1 : (elapsed - battle - fusion - zeroPoint) / blast;
       const motion = reduced ? 0 : elapsed / 1000;
-      this.sequenceAudio.enterPhase("explosion");
-      this.sequenceAudio.updateExplosion(progress);
+      this.runAudio("enterPhase", "explosion");
+      this.runAudio("updateExplosion", progress);
       if (!reduced && !this.vignette?.style.opacity) this.vignette?.style.setProperty("opacity", "0");
       if (reduced) this.drawBigBang(progress);
       else this.drawZeroPointExplosion(progress, motion);
@@ -406,14 +417,14 @@ export class AmbientField {
     }
 
     if (t < morphStart) {
-      this.sequenceAudio.enterPhase("white");
+      this.runAudio("enterPhase", "white");
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, w, h);
       return;
     }
 
     this.vignette?.style.removeProperty("opacity");
-    this.sequenceAudio.enterPhase("morph");
+    this.runAudio("enterPhase", "morph");
     const reveal = ease((t - morphStart) / morph);
     ctx.fillStyle = "#020504";
     ctx.fillRect(0, 0, w, h);
@@ -640,7 +651,7 @@ export class AmbientField {
       ctx.fillStyle = core;
       ctx.fillRect(0, 0, w, h);
     }
-    this.sequenceAudio.updateBattle(motion, clashPulse, finalRush, states);
+    this.runAudio("updateBattle", motion, clashPulse, finalRush, states);
     ctx.globalCompositeOperation = "source-over";
   }
 
@@ -1271,6 +1282,6 @@ export class AmbientField {
     this.reducedTransitionFrame = 0;
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    this.sequenceAudio.destroy();
+    this.runAudio("destroy");
   }
 }
