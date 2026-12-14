@@ -16,7 +16,7 @@ const SETTLED_STATE = {
   "letter-transition": "letter",
   "welcome-guided-transition": "world-welcome",
   "guided-start-transition": "world-welcome",
-  "world-descent-transition": "guided",
+  "world-descent-transition": "origin-story",
   "guided-phase-transition": "guided",
   "free-home-transition": "free-home",
   "free-phase-transition": "free-phase",
@@ -33,6 +33,7 @@ const VISIBLE = {
   "guided-start-transition": ["welcome"],
   "world-welcome": ["welcome"],
   "world-descent-transition": ["welcome", "stage"],
+  "origin-story": ["originStory"],
   guided: ["stage"],
   "guided-phase-transition": ["stage"],
   "free-home-transition": ["stage", "index"],
@@ -47,9 +48,9 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, loadingScreen, invitationScreen, letterScreen, welcomeScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, loadingScreen, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
-    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, stage: experienceStage, index: freeIndex };
+    this.screens = { loading: loadingScreen, invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
     this.freeIndex = freeIndex;
     this.phaseIndex = phaseIndex;
@@ -99,6 +100,7 @@ export class ExperienceController {
     const interactiveScreen = this.state === "invitation" ? "invitation"
       : this.state === "letter" || this.state === "free-letter" ? "letter"
         : this.state === "world-welcome" ? "welcome"
+        : this.state === "origin-story" ? "originStory"
         : this.state === "free-home" || this.state === "free-phase" ? "index" : null;
 
     for (const [name, screen] of Object.entries(this.screens)) {
@@ -136,11 +138,13 @@ export class ExperienceController {
     if (completion && typeof completion.then === "function") await completion;
     else await wait(duration);
     this.state = settledState;
+    if (this.state === "world-welcome") this.progressStore.markWelcomeLetterClosed();
     this.render();
     this.busy = false;
 
     if (this.state === "letter" || this.state === "free-letter") this.letterScroll.focus({ preventScroll: true });
     if (this.state === "world-welcome") this.welcomeActionButton.focus({ preventScroll: true });
+    if (this.state === "origin-story") this.screens.originStory.focus({ preventScroll: true });
     after?.();
     return true;
   }
@@ -173,7 +177,6 @@ export class ExperienceController {
 
   continueWelcome() {
     if (this.state !== "letter") return Promise.resolve(false);
-    this.progressStore.markWelcomeLetterClosed();
     this.mode = "guided";
     return this.transition("letter", "welcome-guided-transition", "world-welcome", {
       duration: this.welcomeTransitionDuration,
@@ -184,10 +187,9 @@ export class ExperienceController {
   beginWorld() {
     if (this.busy || this.state !== "world-welcome") return Promise.resolve(false);
     this.startGuidedMode();
-    return this.transition("world-welcome", "world-descent-transition", "guided", {
+    return this.transition("world-welcome", "world-descent-transition", "origin-story", {
       duration: this.worldDescentDuration,
       before: () => { this.root.dataset.worldEntered = "true"; },
-      after: () => this.experienceStage.focus({ preventScroll: true }),
     });
   }
 

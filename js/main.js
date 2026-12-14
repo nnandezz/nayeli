@@ -9,6 +9,7 @@ const loadingScreen = document.querySelector("#loading-screen");
 const invitationScreen = document.querySelector("#invitation-screen");
 const letterScreen = document.querySelector("#letter-screen");
 const welcomeScreen = document.querySelector("#world-welcome-screen");
+const originStoryScreen = document.querySelector("#world-origin-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -31,6 +32,7 @@ const controller = new ExperienceController({
   invitationScreen,
   letterScreen,
   welcomeScreen,
+  originStoryScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -59,12 +61,17 @@ continueButton.addEventListener("click", () => {
 startButton.addEventListener("click", () => { void controller.beginWorld(); });
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
-await ambience.prepare();
-await runLoadingSequence({
-  duration: 5500, // Duración configurable de la simulación, en milisegundos.
-  screen: loadingScreen,
-  fill,
-  value,
-  progress,
-});
-await controller.presentAfterLoad(progressStore.getEntryRoute());
+const entryRoute = progressStore.getEntryRoute();
+if (entryRoute === "guided") {
+  await controller.presentAfterLoad(entryRoute);
+} else {
+  await ambience.prepare();
+  await runLoadingSequence({
+    duration: 5500, // Duración configurable de la simulación, en milisegundos.
+    screen: loadingScreen,
+    fill,
+    value,
+    progress,
+  });
+  await controller.presentAfterLoad(entryRoute);
+}
