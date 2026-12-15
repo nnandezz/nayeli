@@ -414,15 +414,21 @@ export class CosmicSequenceAudio {
     }
   }
 
-  playUiPop() {
+  async playUiPop() {
     if (!this.context) this.start();
     const context = this.context;
     if (!context || this.audioFailed || context.state === "closed") return;
-    const now = this.audioTime();
-    if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
-    this.lastUiPopTime = now;
-    if (context.state !== "running") this.resumePromise = context.resume().catch(() => this.disable());
     try {
+      if (context.state !== "running") {
+        this.resumePromise = context.resume();
+        await this.resumePromise;
+      } else if (this.resumePromise) {
+        await this.resumePromise;
+      }
+      if (context !== this.context || this.audioFailed || context.state !== "running") return;
+      const now = this.audioTime();
+      if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
+      this.lastUiPopTime = now;
       if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
       const { oscillator, level } = this.uiPopVoice;
       oscillator.frequency.cancelScheduledValues(now);
@@ -430,7 +436,7 @@ export class CosmicSequenceAudio {
       oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
       level.gain.cancelScheduledValues(now);
       level.gain.setValueAtTime(.0001, now);
-      level.gain.exponentialRampToValueAtTime(.04, now + .01);
+      level.gain.exponentialRampToValueAtTime(.10, now + .01);
       level.gain.exponentialRampToValueAtTime(.0001, now + .12);
     } catch { this.disable(); }
   }

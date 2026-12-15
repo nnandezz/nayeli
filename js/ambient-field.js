@@ -61,6 +61,8 @@ export class AmbientField {
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
     this.phaseOneSequence = 0;
     this.phaseSequenceStart = 0;
+    this.phaseVisualState = null;
+    this.phaseVisualTimestamp = null;
     this.paletteTransition = null;
     this.paletteMode = "green-pink";
     this.phaseOneParticles = Array.from({ length: this.lowPower ? 28 : 54 }, (_, index) => ({
@@ -565,12 +567,13 @@ export class AmbientField {
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = `rgba(0,0,0,${ease(elapsed / (this.reducedMotion ? 450 : 2100))})`;
       ctx.fillRect(0, 0, w, h);
-      return;
     }
     if (isVoid) {
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, w, h);
+      if (scene !== "void") {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+      }
       ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < (this.lowPower ? 22 : 42); i++) {
         const x = seededUnit(i, 17) * w;
@@ -584,9 +587,9 @@ export class AmbientField {
     }
 
     let pinkX = w * (.32 + Math.sin(t * .24) * .025);
-    let pinkY = h * (.53 + Math.sin(t * .31) * .035);
+    let pinkY = h * (.70 + Math.sin(t * .31) * .025);
     let greenX = w * (.68 + Math.sin(t * .21 + 1.8) * .025);
-    let greenY = h * (.51 + Math.cos(t * .28 + .7) * .035);
+    let greenY = h * (.70 + Math.cos(t * .28 + .7) * .025);
     let radius = minSide * .115;
     let pinkRadius = radius;
     let greenRadius = radius;
@@ -595,6 +598,16 @@ export class AmbientField {
     let opacityPink = 1;
     let opacityGreen = 1;
 
+    if (scene === "void" && this.phaseVisualState) {
+      pinkX = this.phaseVisualState[0].x * w;
+      pinkY = this.phaseVisualState[0].y * h;
+      greenX = this.phaseVisualState[1].x * w;
+      greenY = this.phaseVisualState[1].y * h;
+      pinkRadius = this.phaseVisualState[0].radius * minSide;
+      greenRadius = this.phaseVisualState[1].radius * minSide;
+      const fadeOut = 1 - ease(elapsed / (this.reducedMotion ? 450 : 1250));
+      opacityPink = opacityGreen = fadeOut;
+    }
     if (scene === "first-soul") {
       showGreen = false;
       pinkRadius *= ease(elapsed / (this.reducedMotion ? 450 : 1450));
@@ -608,9 +621,9 @@ export class AmbientField {
     if (scene === "encounter" || scene === "union") {
       const orbit = t * .22;
       pinkX = w * (.5 + Math.cos(orbit) * .21);
-      pinkY = h * (.49 + Math.sin(orbit) * .16);
+      pinkY = h * (.70 + Math.sin(orbit) * .065);
       greenX = w * (.5 + Math.cos(orbit + Math.PI) * .21);
-      greenY = h * (.49 + Math.sin(orbit + Math.PI) * .16);
+      greenY = h * (.70 + Math.sin(orbit + Math.PI) * .065);
       radius = minSide * (scene === "encounter" ? .096 : .104);
     }
     if (scene === "void-soul-one") {
@@ -625,8 +638,8 @@ export class AmbientField {
       const approach = ease(elapsed / (this.reducedMotion ? 450 : 1900));
       pinkX = w * (.3 + .2 * approach);
       greenX = w * (.7 - .2 * approach);
-      pinkY = h * (.5 + Math.sin(t * .7) * .025);
-      greenY = h * (.5 - Math.sin(t * .7) * .025);
+      pinkY = h * (.70 + Math.sin(t * .7) * .02);
+      greenY = h * (.70 - Math.sin(t * .7) * .02);
       radius = minSide * (.105 + .025 * approach);
     }
     if (scene === "fusion") {
@@ -634,7 +647,7 @@ export class AmbientField {
       const separation = minSide * (.105 * (1 - fuse));
       pinkX = w * .5 - separation;
       greenX = w * .5 + separation;
-      pinkY = greenY = h * .5;
+      pinkY = greenY = h * .70;
       radius = minSide * (.12 + .045 * fuse);
       pinkRadius = greenRadius = radius;
     }
@@ -642,14 +655,50 @@ export class AmbientField {
       const pulse = this.reducedMotion ? 0 : Math.sin(t * 4.5) * .01;
       pinkX = w * .5 - minSide * .025;
       greenX = w * .5 + minSide * .025;
-      pinkY = greenY = h * .5;
+      pinkY = greenY = h * .70;
       radius = minSide * (.17 + pulse);
       pinkRadius = greenRadius = radius;
     }
+
+    // Keep both energies as persistent visual bodies across passage changes.
+    // Interpolate normalized coordinates so resize/orientation changes stay continuous too.
+    const targets = [
+      { x: pinkX / w, y: pinkY / h, radius: pinkRadius / minSide, opacity: showPink ? opacityPink : 0 },
+      { x: greenX / w, y: greenY / h, radius: greenRadius / minSide, opacity: showGreen ? opacityGreen : 0 },
+    ];
+    const delta = this.phaseVisualTimestamp === null ? 0 : Math.max(0, Math.min(100, timestamp - this.phaseVisualTimestamp));
+    const blend = this.reducedMotion || !this.phaseVisualState ? 1 : 1 - Math.exp(-delta / 190);
+    if (!this.phaseVisualState) this.phaseVisualState = targets.map(target => ({ ...target }));
+    else {
+      for (let index = 0; index < targets.length; index++) {
+        const state = this.phaseVisualState[index];
+        const target = targets[index];
+        state.x += (target.x - state.x) * blend;
+        state.y += (target.y - state.y) * blend;
+        state.radius += (target.radius - state.radius) * blend;
+        state.opacity += (target.opacity - state.opacity) * blend;
+      }
+    }
+    this.phaseVisualTimestamp = timestamp;
+    [pinkX, pinkY, pinkRadius, opacityPink] = [
+      this.phaseVisualState[0].x * w,
+      this.phaseVisualState[0].y * h,
+      this.phaseVisualState[0].radius * minSide,
+      this.phaseVisualState[0].opacity,
+    ];
+    [greenX, greenY, greenRadius, opacityGreen] = [
+      this.phaseVisualState[1].x * w,
+      this.phaseVisualState[1].y * h,
+      this.phaseVisualState[1].radius * minSide,
+      this.phaseVisualState[1].opacity,
+    ];
+    showPink = opacityPink > .006 && pinkRadius > 1;
+    showGreen = opacityGreen > .006 && greenRadius > 1;
+
     if (scene === "origin-explosion") {
       const blast = ease(elapsed / (this.reducedMotion ? 650 : 2550));
-      const cx = w * .5;
-      const cy = h * .5;
+      const cx = (pinkX + greenX) * .5;
+      const cy = (pinkY + greenY) * .5;
       if (blast < .28) {
         const coreRadius = minSide * (.15 + blast * .13);
         this.drawSoulMass(cx - minSide * .018, cy, coreRadius, t, pink, 0, 1);
