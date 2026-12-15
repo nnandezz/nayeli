@@ -48,10 +48,13 @@ export class PhaseOneDirector {
     const passage = PASSAGES[this.index];
     this.content.dataset.sequence = String(Math.min(5, Math.max(1, Math.ceil((this.index + 1) / 5))));
     this.content.dataset.scene = passage.scene;
+    this.content.dataset.passage = String(this.index + 1);
+    delete this.content.dataset.expanded;
     this.caption.textContent = passage.text;
     this.ambientField.setPhaseOneSequence(passage.scene);
     this.button.hidden = false;
     this.button.disabled = true;
+    if (this.content.scrollHeight > this.content.clientHeight) this.content.dataset.expanded = "true";
   }
 
   async advance() {

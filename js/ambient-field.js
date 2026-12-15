@@ -61,6 +61,8 @@ export class AmbientField {
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
     this.phaseOneSequence = 0;
     this.phaseSequenceStart = 0;
+    this.phaseEnergyStart = null;
+    this.phaseExplosionStart = null;
     this.phaseVisualState = null;
     this.phaseVisualTimestamp = null;
     this.paletteTransition = null;
@@ -221,8 +223,18 @@ export class AmbientField {
     const next = String(sequence || "");
     if (!next || next === this.phaseOneSequence) return;
     this.phaseOneSequence = next;
-    this.phaseSequenceStart = performance.now();
-    const audioPhase = { fusion: "fusion", "zero-point": "zero-point", "origin-explosion": "explosion", "world-reveal": "universe" }[next];
+    const now = performance.now();
+    this.phaseSequenceStart = now;
+    if (next === "zero-point") {
+      this.phaseEnergyStart = now;
+      this.phaseExplosionStart = null;
+    }
+    if (next === "origin-explosion" && this.phaseEnergyStart === null) this.phaseEnergyStart = now - 9500;
+    if (next === "world-reveal") {
+      this.phaseEnergyStart = null;
+      this.phaseExplosionStart = null;
+    }
+    const audioPhase = { fusion: "fusion", "zero-point": "zero-point", "world-reveal": "universe" }[next];
     if (audioPhase) this.runAudio("enterPhase", audioPhase);
     if (next === "world-reveal") this.setLavaPalette("green-pink", 0);
     if (next === "phase-two-blue") this.setLavaPalette("blue", this.reducedMotion ? 0 : 2600);
@@ -710,16 +722,31 @@ export class AmbientField {
     };
 
     if (scene === "origin-explosion") {
+      const chargeDuration = this.reducedMotion ? 450 : 9500;
+      const instability = this.reducedMotion ? 1 : clamp((timestamp - (this.phaseEnergyStart ?? timestamp)) / chargeDuration);
+      if (instability < 1) {
+        this.phaseExplosionStart = null;
+        const formation = .72 + .28 * instability;
+        this.runAudio("updateZeroPoint", instability, t);
+        this.drawZeroPoint(formation, t, souls.center.x, souls.center.y, instability);
+        return;
+      }
+      if (this.phaseExplosionStart === null) {
+        this.phaseExplosionStart = this.reducedMotion ? timestamp - 1400 : timestamp;
+      }
+      this.runAudio("enterPhase", "explosion");
       const duration = this.reducedMotion ? 750 : 1400;
-      const blast = Math.min(1, elapsed / duration);
+      const blast = this.reducedMotion ? 1 : clamp((timestamp - this.phaseExplosionStart) / duration);
       this.runAudio("updateExplosion", blast);
       this.drawZeroPointExplosion(blast, t, souls.center.x, souls.center.y);
       return;
     }
     if (scene === "zero-point") {
-      const formation = .72 + .28 * Math.min(1, elapsed / (this.reducedMotion ? 450 : 3000));
-      this.runAudio("updateZeroPoint", formation, t);
-      this.drawZeroPoint(formation, t, souls.center.x, souls.center.y);
+      const chargeDuration = this.reducedMotion ? 450 : 9500;
+      const instability = this.reducedMotion ? 1 : clamp((timestamp - (this.phaseEnergyStart ?? this.phaseSequenceStart)) / chargeDuration);
+      const formation = .72 + .28 * instability;
+      this.runAudio("updateZeroPoint", instability, t);
+      this.drawZeroPoint(formation, t, souls.center.x, souls.center.y, instability);
       return;
     }
     if (scene === "world-reveal") {
@@ -1478,7 +1505,7 @@ export class AmbientField {
     ctx.shadowBlur = 0;
   }
 
-  drawFusedCore(x, y, radius, motion, pulse, opacity = 1, progress = 0) {
+  drawFusedCore(x, y, radius, motion, pulse, opacity = 1, progress = 0, turbulenceScale = 1) {
     const ctx = this.context;
     const points = this.lowPower ? 32 : 48;
     ctx.save();
@@ -1487,7 +1514,7 @@ export class AmbientField {
     ctx.beginPath();
     for (let i = 0; i <= points; i++) {
       const angle = i / points * Math.PI * 2;
-      const turbulence = 1 + .14 * Math.sin(angle * 5 + motion * 5) + .09 * Math.sin(angle * 9 - motion * 7) + .06 * Math.sin(angle * 13 + motion * 3);
+      const turbulence = 1 + .14 * turbulenceScale * Math.sin(angle * 5 + motion * 5) + .09 * turbulenceScale * Math.sin(angle * 9 - motion * 7) + .06 * turbulenceScale * Math.sin(angle * 13 + motion * 3);
       const r = radius * turbulence;
       const px = x + Math.cos(angle) * r;
       const py = y + Math.sin(angle) * r * .86;
@@ -1507,16 +1534,21 @@ export class AmbientField {
     ctx.restore();
   }
 
-  drawZeroPoint(progress, motion, originX = this.width * .5, originY = this.height * .5) {
+  drawZeroPoint(progress, motion, originX = this.width * .5, originY = this.height * .5, instabilityProgress = null) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
     const p = clamp(progress);
-    const pulse = .5 + .5 * Math.sin(motion * (5 + p * 13));
-    const radius = minSide * (.093 + .077 * smoothStep(p) + pulse * (.006 + p * .022));
+    const phaseOneEvolution = instabilityProgress !== null;
+    const instability = phaseOneEvolution ? clamp(instabilityProgress) : p;
+    const pulseFrequency = 5 + instability * 13;
+    const pulseWander = phaseOneEvolution ? Math.sin(motion * 2.3) * instability * .55 : 0;
+    const pulse = .5 + .5 * Math.sin(motion * pulseFrequency + pulseWander);
+    const radius = minSide * (.093 + .077 * smoothStep(p) + pulse * (.006 + instability * .022));
     const x = originX;
     const y = originY;
+    const colorProgress = phaseOneEvolution ? instability : p;
 
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "rgba(0,0,0,.19)";
@@ -1524,21 +1556,26 @@ export class AmbientField {
     ctx.globalCompositeOperation = "screen";
 
     const space = ctx.createRadialGradient(x, y, radius * .55, x, y, radius * (2.5 + p * 1.3));
-    space.addColorStop(0, `rgba(255,255,255,${.5 + p * .34})`);
-    space.addColorStop(.24, `rgba(255,54,164,${.38 + p * .32})`);
-    space.addColorStop(.5, `rgba(48,255,143,${.34 + p * .3})`);
+    space.addColorStop(0, `rgba(255,255,255,${.5 + colorProgress * .34})`);
+    space.addColorStop(.24, `rgba(255,54,164,${.38 + colorProgress * .32})`);
+    space.addColorStop(.5, `rgba(48,255,143,${.34 + colorProgress * .3})`);
     space.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = space;
     ctx.fillRect(x - radius * 4, y - radius * 4, radius * 8, radius * 8);
 
     for (let layer = 0; layer < 3; layer++) {
-      const spin = motion * (layer % 2 ? -1.7 : 2.3) + layer * 1.9;
+      const spinSpeed = phaseOneEvolution
+        ? (layer % 2 ? -(.55 + instability * 1.15) : .75 + instability * 1.55)
+        : (layer % 2 ? -1.7 : 2.3);
+      const spin = motion * spinSpeed + layer * 1.9;
       const rx = radius * (1.1 + layer * .31 + pulse * .08);
-      const ry = rx * (.72 + .12 * Math.sin(spin));
+      const waveWarp = phaseOneEvolution ? instability * .035 * Math.sin(motion * 3.1 + layer * 2.4) : 0;
+      const ry = rx * (.72 + .12 * Math.sin(spin) + waveWarp);
       ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, spin * .18, spin, spin + Math.PI * (1.48 + p * .42));
+      ctx.ellipse(x, y, rx, ry, spin * .18, spin, spin + Math.PI * (1.48 + colorProgress * .42));
       const color = BATTLE_COLORS[layer % 2];
-      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.58 + p * .3})`;
+      const ringAlpha = phaseOneEvolution ? .18 + colorProgress * .7 : .58 + p * .3;
+      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${ringAlpha})`;
       ctx.lineWidth = radius * (.055 - layer * .009);
       ctx.shadowBlur = radius * .34;
       ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
@@ -1554,12 +1591,17 @@ export class AmbientField {
       }
     }
 
-    this.drawFusedCore(x, y, radius, motion, pulse, 1, p);
+    this.drawFusedCore(x, y, radius, motion, pulse, 1, colorProgress, phaseOneEvolution ? .12 + instability * .88 : 1);
 
     const lashCount = this.lowPower ? 4 : 7;
+    const previousAlpha = ctx.globalAlpha;
+    if (phaseOneEvolution) ctx.globalAlpha = previousAlpha * (.025 + .975 * instability ** 1.3);
     for (let lash = 0; lash < lashCount; lash++) {
-      const angle = lash * LIGHTNING_GOLDEN_ANGLE + motion * (1.3 + p * 1.7);
-      const length = radius * (1.35 + p * 2.4) * (.72 + .28 * Math.sin(motion * 11 + lash * 2));
+      const lashMotion = phaseOneEvolution ? .6 + instability * 2.4 : 1.3 + p * 1.7;
+      const lashProgress = phaseOneEvolution ? instability : p;
+      const angle = lash * LIGHTNING_GOLDEN_ANGLE + motion * lashMotion;
+      const lashPulseRate = phaseOneEvolution ? 3 + instability * 8 : 11;
+      const length = radius * (phaseOneEvolution ? 1.15 + instability * 2.6 : 1.35 + p * 2.4) * (.72 + .28 * Math.sin(motion * lashPulseRate + lash * 2));
       const color = BATTLE_COLORS[(lash + Math.floor(motion * 2)) % 2];
       ctx.beginPath();
       ctx.moveTo(x + Math.cos(angle) * radius * .72, y + Math.sin(angle) * radius * .72);
@@ -1567,12 +1609,13 @@ export class AmbientField {
         x + Math.cos(angle + .12 * Math.sin(motion * 9 + lash)) * length,
         y + Math.sin(angle + .15 * Math.cos(motion * 8 + lash)) * length);
       ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${.58 + .36 * pulse})`;
-      ctx.lineWidth = radius * (.025 + .018 * pulse);
+      ctx.lineWidth = radius * (phaseOneEvolution ? .012 + lashProgress * .031 : .025 + .018 * pulse);
       ctx.lineCap = "round";
       ctx.shadowBlur = radius * .28;
       ctx.shadowColor = `rgb(${color[0]},${color[1]},${color[2]})`;
       ctx.stroke();
     }
+    ctx.globalAlpha = previousAlpha;
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowBlur = 0;
   }
