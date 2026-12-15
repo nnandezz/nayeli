@@ -215,6 +215,7 @@ export class PhaseTwoDirector {
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = false; });
     this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
     this.busy = false;
+    if (nextStep === "memory" && MEMORIES[index]?.kind === "song") void this.audio.toggle(MEMORIES[index].trackId);
     return true;
   }
 

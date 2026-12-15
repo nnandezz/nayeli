@@ -39,11 +39,12 @@ ambience.prepareAudio();
 let musicEligible = false;
 let musicStarted = false;
 let musicStarting = false;
+let phaseTwoMusicMode = false;
 document.addEventListener("click", event => {
   const target = event.target instanceof Element ? event.target : null;
   const button = target?.closest("button");
   if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
-  if (musicEligible) startUniverseMusic();
+  if (musicEligible && !phaseTwoMusicMode) startUniverseMusic();
   ambience.playUiPop();
 }, true);
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
@@ -76,7 +77,13 @@ const controller = new ExperienceController({
   onPhaseTwoStart: () => {
     phaseTwo.start();
   },
-  onPhaseTwoTransitionStart: () => ambience.startPhaseTwoChapterTransition(),
+  onPhaseTwoTransitionStart: () => {
+    phaseTwoMusicMode = true;
+    return Promise.all([
+      phaseTwoAudio.enterMusicSection(),
+      ambience.startPhaseTwoChapterTransition(),
+    ]);
+  },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;

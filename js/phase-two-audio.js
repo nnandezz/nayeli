@@ -1,9 +1,9 @@
 export const MEMORY_TRACKS = Object.freeze([
-  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "./assets/audio/spotify/acelera.mp3" },
-  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "./assets/audio/spotify/aire.mp3" },
-  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "./assets/audio/spotify/por-que-sera.mp3" },
-  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "./assets/audio/spotify/galdar.mp3" },
-  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "./assets/audio/spotify/columbia.mp3" },
+  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "assets/audio/spotify/acelera.mp3" },
+  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "assets/audio/spotify/aire.mp3" },
+  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "assets/audio/spotify/porquesera.mp3" },
+  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "assets/audio/spotify/galdar.mp3" },
+  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "assets/audio/spotify/columbia.mp3" },
 ]);
 
 const makeNode = (tag, className, text) => {
@@ -19,13 +19,16 @@ export class PhaseTwoAudio {
     this.ambientMusic = ambientMusic;
     this.reducedMotion = reducedMotion;
     this.ambientVolume = .36;
-    this.trackVolume = .76;
-    this.duckedAmbientVolume = .065;
+    this.trackVolume = .28;
+    this.duckedAmbientVolume = 0;
+    this.ambientSuppressed = false;
     this.currentTrackId = null;
     this.availability = new Map(MEMORY_TRACKS.map(track => [track.id, "checking"]));
     this.preparation = null;
     this.fadeFrame = 0;
     this.fadeVersion = 0;
+    this.fadeResolve = null;
+    this.commandPending = false;
     this.onUpdate = null;
     this.trackElement.preload = "none";
     this.trackElement.volume = 0;
@@ -55,6 +58,16 @@ export class PhaseTwoAudio {
 
   getTrack(trackId) { return MEMORY_TRACKS.find(track => track.id === trackId) ?? null; }
   isReady(trackId) { return this.availability.get(trackId) === "ready"; }
+
+  enterMusicSection() {
+    this.ambientSuppressed = true;
+    return this.fadeVolumes(0, 0, this.reducedMotion ? 250 : 1800).then(() => {
+      this.ambientMusic.pause();
+      return true;
+    });
+  }
+
+  getAmbientTarget() { return this.ambientSuppressed ? 0 : this.ambientVolume; }
 
   createPlayer(trackId) {
     const track = this.getTrack(trackId);
@@ -117,7 +130,7 @@ export class PhaseTwoAudio {
     const status = player.querySelector(".memory-player-status");
     const ready = this.isReady(trackId);
     const playing = this.currentTrackId === trackId && !this.trackElement.paused;
-    button.disabled = !ready;
+    button.disabled = !ready || this.commandPending;
     button.classList.toggle("is-playing", playing);
     label.textContent = !ready
       ? this.availability.get(trackId) === "checking" ? "Comprobando audio…" : "Instrumental no disponible"
@@ -155,42 +168,54 @@ export class PhaseTwoAudio {
 
   async toggle(trackId) {
     const track = this.getTrack(trackId);
-    if (!track || !this.isReady(trackId)) return false;
-    if (this.currentTrackId === trackId && !this.trackElement.paused) {
-      await this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 600);
-      this.trackElement.pause();
-      this.updateUi();
-      return true;
-    }
-
-    this.cancelFade();
-    if (this.currentTrackId !== trackId) {
-      this.trackElement.pause();
-      this.trackElement.src = track.src;
-      this.trackElement.load();
-      this.trackElement.currentTime = 0;
-    }
-    this.currentTrackId = trackId;
-    this.trackElement.volume = .001;
-    let playback;
-    try { playback = this.trackElement.play(); }
-    catch { this.handleTrackError(); return false; }
-    this.updateUi();
+    if (!track || !this.isReady(trackId) || this.commandPending) return false;
+    this.commandPending = true;
     try {
-      await playback;
-      if (this.currentTrackId !== trackId) return false;
-      await this.fadeVolumes(this.trackVolume, this.duckedAmbientVolume, this.reducedMotion ? 220 : 1100);
+      if (this.currentTrackId === trackId && !this.trackElement.paused) {
+        const faded = await this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
+        if (!faded) return false;
+        this.trackElement.pause();
+        this.updateUi();
+        return true;
+      }
+
+      this.cancelFade();
+      if (this.currentTrackId !== trackId) {
+        this.trackElement.pause();
+        this.trackElement.src = track.src;
+        this.trackElement.load();
+        this.trackElement.currentTime = 0;
+      }
+      this.currentTrackId = trackId;
+      this.trackElement.volume = .001;
+      let playback;
+      try { playback = this.trackElement.play(); }
+      catch { this.clearRejectedPlayback(trackId); return false; }
       this.updateUi();
-      return true;
-    } catch {
-      this.handleTrackError();
-      return false;
+      try { await playback; }
+      catch { this.clearRejectedPlayback(trackId); return false; }
+      if (this.currentTrackId !== trackId) return false;
+      const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
+      this.updateUi();
+      return faded;
+    } finally {
+      this.commandPending = false;
+      this.updateUi();
     }
   }
 
-  stop({ duration = this.reducedMotion ? 180 : 700 } = {}) {
+  clearRejectedPlayback(trackId) {
+    if (this.currentTrackId !== trackId) return;
+    this.cancelFade();
+    this.trackElement.pause();
+    this.trackElement.volume = 0;
+    this.currentTrackId = null;
+    this.updateUi();
+  }
+
+  stop({ duration = this.reducedMotion ? 250 : 5000 } = {}) {
     const hasTrack = this.currentTrackId !== null;
-    const completion = this.fadeVolumes(0, this.ambientVolume, hasTrack ? duration : 180);
+    const completion = this.fadeVolumes(0, this.getAmbientTarget(), hasTrack ? duration : 0);
     return completion.then(() => {
       this.trackElement.pause();
       try { this.trackElement.currentTime = 0; } catch {}
@@ -201,7 +226,7 @@ export class PhaseTwoAudio {
   }
 
   async finishTrack() {
-    await this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 700);
+    await this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
     this.currentTrackId = null;
     this.updateUi();
   }
@@ -213,7 +238,7 @@ export class PhaseTwoAudio {
     this.trackElement.pause();
     this.trackElement.volume = 0;
     this.currentTrackId = null;
-    void this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 600);
+    void this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
     this.updateUi();
   }
 
@@ -221,6 +246,9 @@ export class PhaseTwoAudio {
     this.fadeVersion++;
     if (this.fadeFrame) cancelAnimationFrame(this.fadeFrame);
     this.fadeFrame = 0;
+    const resolve = this.fadeResolve;
+    this.fadeResolve = null;
+    resolve?.(false);
   }
 
   fadeVolumes(trackTarget, ambientTarget, duration) {
@@ -230,14 +258,19 @@ export class PhaseTwoAudio {
     const fromTrack = Number.isFinite(this.trackElement.volume) ? this.trackElement.volume : 0;
     const fromAmbient = Number.isFinite(this.ambientMusic.volume) ? this.ambientMusic.volume : this.ambientVolume;
     return new Promise(resolve => {
+      this.fadeResolve = resolve;
+      const finish = result => {
+        if (this.fadeResolve === resolve) this.fadeResolve = null;
+        resolve(result);
+      };
       const step = timestamp => {
-        if (version !== this.fadeVersion) { resolve(false); return; }
+        if (version !== this.fadeVersion) { finish(false); return; }
         const amount = duration <= 0 ? 1 : Math.max(0, Math.min(1, (timestamp - start) / duration));
         const eased = amount * amount * (3 - 2 * amount);
         this.trackElement.volume = fromTrack + (trackTarget - fromTrack) * eased;
         this.ambientMusic.volume = fromAmbient + (ambientTarget - fromAmbient) * eased;
         if (amount < 1) this.fadeFrame = requestAnimationFrame(step);
-        else { this.fadeFrame = 0; resolve(true); }
+        else { this.fadeFrame = 0; finish(true); }
       };
       if (duration <= 0) step(start);
       else this.fadeFrame = requestAnimationFrame(step);
