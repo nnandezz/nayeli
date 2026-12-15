@@ -168,14 +168,26 @@ export class CosmicSequenceAudio {
 
   disable() {
     this.audioFailed = true;
-    try {
-      const result = this.context?.suspend?.();
-      result?.catch?.(() => {});
-    } catch {}
+    // A sequencer failure must not suspend the shared AudioContext: the UI POP
+    // uses this same graph and must remain usable on every entry route.
+    const now = this.audioTime();
+    if (!Number.isFinite(now)) return;
+    const voices = [this.battleLow, this.battleHigh, this.battleNoise, this.fusionVoices, this.pointVoices, this.phaseOneVoices, this.phaseOnePulseVoices];
+    const mute = voice => {
+      if (!voice) return;
+      if (Array.isArray(voice)) { for (const item of voice) mute(item); return; }
+      const gain = voice.level?.gain ?? voice.gain;
+      if (!gain) return;
+      try {
+        gain.cancelScheduledValues(now);
+        gain.setTargetAtTime(.0001, now, .035);
+      } catch {}
+    };
+    for (const voice of voices) mute(voice);
   }
 
   setVisible(visible) {
-    if (!this.context || this.audioFailed) return;
+    if (!this.context) return;
     this.wantsVisible = Boolean(visible);
     this.lastControlTime = 0;
     const context = this.context;

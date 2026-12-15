@@ -231,10 +231,16 @@ export class PhaseTwoAudio {
       this.updateUi();
       return faded;
     }
-    const faded = await this.fadeVolumes(0, this.getAmbientTarget(), 5000);
-    if (faded && version === this.playbackVersion && this.currentTrackId === trackId && !this.desiredPlaying) this.trackElement.pause();
+    // Pausing is immediate and preserves currentTime. Resume always starts from
+    // this same position, with the existing five-second fade-in.
+    if (version === this.playbackVersion && this.currentTrackId === trackId) {
+      this.trackElement.pause();
+      this.trackElement.volume = 0;
+      this.updateUi();
+      return true;
+    }
     this.updateUi();
-    return faded;
+    return false;
   }
 
   toggleLoop(trackId) {

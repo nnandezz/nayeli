@@ -46,7 +46,6 @@ const MEMORIES = [
   },
   {
     kind: "playlist", layout: "playlist-reveal", indexLabel: "Lista completa",
-    text: "¿Te pensabas que solo iban a ser 5 canciones?",
     link: "https://open.spotify.com/playlist/1F5H5UjYqPnmWZVvEDop1D?si=DdvItgSlRN6QHI5dtcmUQQ&utm_source=copy-link&pi=Z2eyY8bYQ_aNg&sci=spotify%3Acard-config%3A7abWKuLoVKs8Jz1EkY1328",
     linkText: "Entra aquí para morirte de amor"
   },
@@ -118,6 +117,7 @@ function node(tag, className, text) {
 export class PhaseTwoDirector {
   constructor({ screen, reducedMotion = false, audio }) {
     this.screen = screen;
+    this.world = screen.querySelector("#phase-two-world");
     this.reducedMotion = reducedMotion;
     this.audio = audio;
     this.title = screen.querySelector("#phase-two-title-screen");
@@ -132,6 +132,7 @@ export class PhaseTwoDirector {
     this.busy = false;
     this.started = false;
     this.memoryCache = new Map();
+    this.preloadedImages = new Set();
     this.audio.onUpdate = () => {
       this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
       if (this.busy) this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
@@ -157,8 +158,11 @@ export class PhaseTwoDirector {
     this.announcement.hidden = true;
     this.memory.hidden = true;
     this.navigation.hidden = true;
-    this.prepareMemory(0);
+    // Build the memory cards before the first one is requested. This keeps DOM
+    // creation and player setup out of the announcement-to-card transition.
+    for (let index = 0; index < MEMORIES.length; index++) this.prepareMemory(index);
     this.preloadCover(MEMORIES[0]?.trackId);
+    this.preloadMemoryImage(6);
     this.title.classList.add("is-entering");
     void this.title.offsetWidth;
     window.setTimeout(() => this.title.classList.remove("is-entering"), this.reducedMotion ? 0 : 40);
@@ -181,8 +185,18 @@ export class PhaseTwoDirector {
     if (typeof image.decode === "function") void image.decode().catch(() => {});
   }
 
-  async stopAudioSafely() {
-    try { await this.audio.stop(); return true; }
+  preloadMemoryImage(index) {
+    const memory = MEMORIES[index];
+    if (!memory?.image || this.preloadedImages.has(memory.image) || typeof window.Image !== "function") return;
+    this.preloadedImages.add(memory.image);
+    const image = new window.Image();
+    image.decoding = "async";
+    image.src = memory.image;
+    if (typeof image.decode === "function") void image.decode().catch(() => {});
+  }
+
+  async stopAudioSafely(duration = 2000) {
+    try { await this.audio.stop({ duration }); return true; }
     catch {
       try { await this.audio.stop({ duration: 0 }); return true; }
       catch {
@@ -204,48 +218,81 @@ export class PhaseTwoDirector {
     if (index < -1 || index >= MEMORIES.length) return false;
     if (index === -1 && this.step !== "memory") return false;
     if (index >= 0 && this.step === "announcement" && index !== 0) return false;
-    this.current = index;
     return this.transitionTo(index < 0 ? "announcement" : "memory", index);
   }
 
   async transitionTo(nextStep, index = this.current) {
+    const previousStep = this.step;
+    const previousIndex = this.current;
+    const direction = index >= previousIndex ? "forward" : "backward";
     this.busy = true;
-    if (this.step === "memory" && nextStep === "memory") this.nextButton.textContent = "Preparando recuerdo…";
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
-    if (nextStep !== "memory") this.navigation.hidden = true;
-    const active = this.step === "title" ? this.title : this.step === "announcement" ? this.announcement : this.memory;
-    if (!active.hidden) active.classList.add("is-leaving");
-    const stopAudio = this.step === "memory" ? this.stopAudioSafely() : Promise.resolve(true);
-    await Promise.all([wait(this.reducedMotion ? 0 : 420), stopAudio]);
+    const active = previousStep === "title" ? this.title : previousStep === "announcement" ? this.announcement : this.memory;
 
-    this.title.hidden = nextStep !== "title";
-    this.announcement.hidden = nextStep !== "announcement";
-    this.memory.hidden = nextStep !== "memory";
-    this.step = nextStep;
     if (nextStep === "memory") {
-      this.memory.replaceChildren(this.prepareMemory(index));
-      this.memory.scrollTop = 0;
-      this.memory.className = `phase-two-memory layout-${MEMORIES[index].layout} is-entering`;
+      this.navigation.hidden = false;
+      const incoming = this.prepareMemory(index);
+      const outgoing = previousStep === "memory" ? this.memory : null;
+      const slideDuration = this.reducedMotion ? 450 : 2000;
+      const stopAudio = previousStep === "memory" ? this.stopAudioSafely(2000) : Promise.resolve(true);
+
+      this.title.hidden = true;
+      this.announcement.hidden = true;
+      if (previousStep !== "memory") this.memory.hidden = true;
+      this.memory.removeAttribute("id");
+      if (outgoing) {
+        outgoing.inert = true;
+        outgoing.classList.add(direction === "forward" ? "is-leaving-forward" : "is-leaving-backward");
+      } else if (active && !active.hidden) {
+        active.classList.add("is-leaving");
+      }
+
+      incoming.id = "phase-two-memory";
+      incoming.hidden = false;
+      incoming.inert = true;
+      incoming.classList.remove("is-leaving-forward", "is-leaving-backward", "is-entering-from-left", "is-entering-from-right");
+      incoming.classList.add(direction === "forward" ? "is-entering-from-right" : "is-entering-from-left");
+      this.world.append(incoming);
+      this.memory = incoming;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      incoming.classList.remove("is-entering-from-left", "is-entering-from-right");
+
       this.previousButton.textContent = "Anterior";
       this.previousButton.hidden = index === 0;
       this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al anuncio" : "Continuar";
       this.counter.textContent = `Recuerdo ${index + 1} de ${MEMORIES.length}`;
+
+      await Promise.all([wait(slideDuration), stopAudio]);
+      outgoing?.remove();
+      incoming.inert = false;
+      incoming.scrollTop = 0;
+      this.step = "memory";
+      this.current = index;
+      this.preloadCover(MEMORIES[index + 1]?.trackId);
+      this.preloadMemoryImage(index + 1);
     } else {
-      active.classList.remove("is-leaving");
+      this.navigation.hidden = true;
+      if (previousStep === "memory") {
+        this.memory.classList.add("is-leaving-backward");
+        this.memory.inert = true;
+      } else if (active && !active.hidden) active.classList.add("is-leaving");
+      const stopAudio = previousStep === "memory" ? this.stopAudioSafely(2000) : Promise.resolve(true);
       const target = nextStep === "title" ? this.title : this.announcement;
+      target.hidden = false;
       target.classList.remove("is-leaving");
       target.classList.add("is-entering");
+      void target.offsetWidth;
+      target.classList.remove("is-entering");
+      await Promise.all([wait(this.reducedMotion ? 450 : previousStep === "memory" ? 2000 : 850), stopAudio]);
+      if (previousStep === "memory") {
+        this.memory.remove();
+        this.memory = this.screen.querySelector("#phase-two-memory") ?? this.memory;
+      }
+      this.title.hidden = nextStep !== "title";
+      this.announcement.hidden = nextStep !== "announcement";
       this.current = -1;
+      this.step = nextStep;
     }
-    const enteringPanel = nextStep === "title" ? this.title : nextStep === "announcement" ? this.announcement : this.memory;
-    void enteringPanel.offsetWidth;
-    window.setTimeout(() => {
-      this.title.classList.remove("is-entering");
-      this.announcement.classList.remove("is-entering");
-      this.memory.classList.remove("is-entering");
-    }, this.reducedMotion ? 0 : 40);
-    await wait(this.reducedMotion ? 0 : 850);
-    this.navigation.hidden = nextStep !== "memory";
     if (nextStep !== "memory") this.previousButton.hidden = false;
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = false; });
     this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
@@ -255,6 +302,10 @@ export class PhaseTwoDirector {
   }
 
   createMemory(memory, index) {
+    const card = node("article", `phase-two-memory layout-${memory.layout}`);
+    card.dataset.memoryIndex = String(index);
+    card.setAttribute("aria-live", "polite");
+    card.setAttribute("aria-atomic", "true");
     const content = node("div", `phase-two-memory-content memory-${memory.kind}`);
     const header = node("header", "phase-two-memory-header");
     if (memory.kind === "song") {
@@ -267,7 +318,6 @@ export class PhaseTwoDirector {
       header.append(node("p", "phase-two-memory-subtitle", memory.subtitle));
     } else {
       header.append(node("p", "phase-two-category", "LISTA COMPLETA"));
-      header.append(node("h2", "phase-two-memory-title", memory.text));
     }
     content.append(header);
     if (memory.image) {
@@ -298,6 +348,7 @@ export class PhaseTwoDirector {
       const player = this.audio.createPlayer(memory.trackId);
       if (player) content.append(player);
     }
-    return content;
+    card.append(content);
+    return card;
   }
 }
