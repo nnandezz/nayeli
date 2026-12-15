@@ -49,8 +49,13 @@ export class PhaseOneDirector {
     this.content = screen.querySelector("#phase-one-content");
     this.title = screen.querySelector("#phase-one-chapter");
     this.caption = screen.querySelector("#phase-one-caption");
+    this.button = screen.querySelector("#phase-continue");
     this.started = false;
     this.completed = false;
+    this.chapterIndex = 0;
+    this.passageIndex = 0;
+    this.busy = false;
+    this.button.addEventListener("click", () => { void this.advance(); });
   }
 
   passageDuration(text) {
@@ -58,35 +63,38 @@ export class PhaseOneDirector {
     return Math.max(5_200, Math.min(11_500, Math.round(wordCount * 286 + 1_800)));
   }
 
-  async showPassage(text, firstPassage) {
-    if (!firstPassage) {
-      this.caption.classList.add("is-leaving");
-      await wait(620);
-    }
-    this.caption.textContent = text;
-    this.caption.classList.remove("is-leaving");
-    await wait(this.passageDuration(text));
+  showCurrent() {
+    const chapter = CHAPTERS[this.chapterIndex];
+    this.content.dataset.sequence = String(this.chapterIndex + 1);
+    this.title.textContent = chapter.title;
+    this.caption.textContent = chapter.passages[this.passageIndex];
+    this.ambientField.setPhaseOneSequence(this.chapterIndex + 1);
+    this.completed = this.chapterIndex === CHAPTERS.length - 1 && this.passageIndex === chapter.passages.length - 1;
+    this.button.hidden = this.completed;
   }
 
-  async start() {
+  async advance() {
+    if (!this.started || this.busy || this.completed) return;
+    this.busy = true;
+    this.button.disabled = true;
+    this.caption.classList.add("is-leaving");
+    await wait(500);
+    const chapter = CHAPTERS[this.chapterIndex];
+    if (++this.passageIndex >= chapter.passages.length) {
+      this.chapterIndex++;
+      this.passageIndex = 0;
+    }
+    this.showCurrent();
+    this.caption.classList.remove("is-leaving");
+    await wait(650);
+    this.button.disabled = false;
+    this.busy = false;
+  }
+
+  start() {
     if (this.started) return false;
     this.started = true;
-    let firstPassage = true;
-
-    for (let index = 0; index < CHAPTERS.length; index++) {
-      const chapter = CHAPTERS[index];
-      this.content.dataset.sequence = String(index + 1);
-      this.title.textContent = chapter.title;
-      this.ambientField.setPhaseOneSequence(index + 1);
-
-      for (const passage of chapter.passages) {
-        await this.showPassage(passage, firstPassage);
-        firstPassage = false;
-      }
-    }
-
-    await wait(13_000);
-    this.completed = true;
+    this.showCurrent();
     return true;
   }
 }

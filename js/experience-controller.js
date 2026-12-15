@@ -148,6 +148,7 @@ export class ExperienceController {
     if (this.state === "world-welcome") {
       this.progressStore.markWelcomeLetterClosed();
       this.root.dataset.universeActive = "true";
+      this.onWelcomeReached?.();
     }
     this.render();
     this.busy = false;
@@ -207,9 +208,6 @@ export class ExperienceController {
 
   async beginPhaseOne() {
     if (this.busy || this.state !== "origin-story") return false;
-    this.busy = true;
-    await wait(21_000);
-    this.busy = false;
     return this.transition("origin-story", "phase-one-transition", "phase-one", {
       duration: this.duration,
       before: () => { this.onPhaseOneStart?.(); },

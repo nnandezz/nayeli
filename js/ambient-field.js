@@ -202,16 +202,10 @@ export class AmbientField {
     this.paint(performance.now());
   }
 
-  startPhaseOneAudio() {
-    this.runAudio("startPhaseOneScore");
-  }
-
   setPhaseOneSequence(sequence) {
     const next = Math.max(0, Math.min(5, Math.round(Number(sequence) || 0)));
     if (!next || next === this.phaseOneSequence) return;
     this.phaseOneSequence = next;
-    this.runAudio("updatePhaseOneScore", next);
-    if (next > 1) this.runAudio("playPhaseOnePulse", next);
     if (this.reducedMotion) this.paint(performance.now());
     else this.start();
   }

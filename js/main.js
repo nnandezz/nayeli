@@ -20,6 +20,8 @@ const progress = document.querySelector("#progress-track");
 const openButton = document.querySelector("#open-gift");
 const continueButton = document.querySelector("#continue-button");
 const startButton = document.querySelector("#start-experience");
+const originContinue = document.querySelector("#origin-continue");
+const universeMusic = document.querySelector("#universe-music");
 const letterScroll = document.querySelector("#letter-scroll");
 const freeIndex = document.querySelector("#free-index");
 const phaseIndex = document.querySelector("#phase-index");
@@ -49,7 +51,6 @@ const controller = new ExperienceController({
   onEnvironmentStart: () => ambience.setIntensity(0),
   onExperienceStart: () => ambience.startLavaField(),
   onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
-  onWorldEntryStart: () => ambience.startPhaseOneAudio(),
   onPhaseOneStart: () => { void phaseOne.start(); },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
@@ -65,11 +66,19 @@ continueButton.addEventListener("click", () => {
 });
 startButton.addEventListener("click", async () => {
   const descended = await controller.beginWorld();
-  if (descended) void controller.beginPhaseOne();
+  if (descended) originContinue.focus({ preventScroll: true });
 });
+originContinue.addEventListener("click", () => { void controller.beginPhaseOne(); });
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 const entryRoute = progressStore.getEntryRoute();
+let musicStarted = false;
+const startUniverseMusic = () => {
+  if (musicStarted) return;
+  const attempt = universeMusic.play();
+  attempt?.then(() => { musicStarted = true; }).catch(() => {});
+};
+controller.onWelcomeReached = startUniverseMusic;
 if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
