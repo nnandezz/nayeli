@@ -167,6 +167,8 @@ body {
   visibility: visible;
 }
 
+.experience[data-state="origin-story"] .world-origin-screen { grid-auto-rows: min-content; align-content: center; gap: clamp(14px, 2.5vh, 24px); }
+
 .experience[data-state="phase-one-transition"] .world-origin-screen {
   opacity: 0;
   visibility: visible;
@@ -237,6 +239,11 @@ body {
   filter: blur(5px);
   transform: translate3d(0, -9px, 0);
 }
+
+.phase-instruction { margin: 0; color: rgba(255,255,255,.76); font-size: 12px; letter-spacing: .035em; text-align: center; text-shadow: 0 1px 14px rgba(0,0,0,.45); }
+.phase-continue { min-width: 156px; opacity: 0; pointer-events: none; }
+.experience[data-state="origin-story"] #origin-continue,
+.experience[data-state="phase-one"] #phase-continue { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
 
 .phase-one-content[data-sequence="1"] { top: 7svh; left: 50%; transform: translate3d(-50%, 12px, 0) scale(.99); }
 .experience[data-state="phase-one-transition"] .phase-one-content[data-sequence="1"],
