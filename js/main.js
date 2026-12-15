@@ -29,6 +29,12 @@ const reopenLetterButton = document.querySelector("#reopen-letter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
+document.addEventListener("click", event => {
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest("button");
+  if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+  ambience.playUiPop();
+}, true);
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({

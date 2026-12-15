@@ -26,6 +26,8 @@ export class CosmicSequenceAudio {
     this.phaseOnePulseVoices = null;
     this.phaseOneVoices = null;
     this.phaseOnePulseVoices = null;
+    this.uiPopVoice = null;
+    this.lastUiPopTime = -1;
   }
 
   start() {
@@ -412,114 +414,25 @@ export class CosmicSequenceAudio {
     }
   }
 
-  startPhaseOneScore() {
-    if (this.audioFailed) return;
+  playUiPop() {
     if (!this.context) this.start();
     const context = this.context;
-    if (!context || context.state === "closed") return;
-    if (context.state !== "running") this.resumePromise = context.resume().catch(() => this.disable());
-    if (this.phaseOneVoices) return;
-
-    try {
-      this.phaseOneVoices = [
-        this.createTone(110, "sine"),
-        this.createTone(164.81, "sine"),
-        this.createTone(220, "triangle"),
-      ];
-      this.phaseOnePulseVoices = [this.createTone(523.25, "sine"), this.createTone(783.99, "sine")];
-      for (const voice of [...this.phaseOneVoices, ...this.phaseOnePulseVoices]) voice.level.connect(this.convolver);
-      this.target(this.phaseOneVoices[0].level.gain, .016, 2.4);
-      this.target(this.phaseOneVoices[1].level.gain, .009, 2.8);
-      this.target(this.phaseOneVoices[2].level.gain, .005, 3.2);
-    } catch {
-      this.disable();
-    }
-  }
-
-  updatePhaseOneScore(sequence) {
-    if (!this.context || this.audioFailed || !this.phaseOneVoices) return;
-    const voicings = [
-      [110, 164.81, 220],
-      [123.47, 185, 246.94],
-      [130.81, 196, 261.63],
-      [98, 146.83, 196],
-      [110, 164.81, 220],
-    ];
-    const notes = voicings[Math.max(0, Math.min(voicings.length - 1, Math.round(sequence) - 1))];
-    for (let index = 0; index < this.phaseOneVoices.length; index++) {
-      this.target(this.phaseOneVoices[index].oscillator.frequency, notes[index], 1.8 + index * .35);
-    }
-  }
-
-  playPhaseOnePulse(sequence) {
-    if (!this.context || this.audioFailed || !this.phaseOnePulseVoices) return;
+    if (!context || this.audioFailed || context.state === "closed") return;
     const now = this.audioTime();
-    if (!Number.isFinite(now)) return;
-    const voice = this.phaseOnePulseVoices[Math.round(sequence) % this.phaseOnePulseVoices.length];
-    try {
-      voice.oscillator.frequency.setTargetAtTime(sequence % 2 ? 659.25 : 587.33, now, .16);
-      voice.level.gain.cancelScheduledValues(now);
-      voice.level.gain.setValueAtTime(.0001, now);
-      voice.level.gain.exponentialRampToValueAtTime(.014, now + .34);
-      voice.level.gain.exponentialRampToValueAtTime(.0001, now + 2.6);
-    } catch {
-      this.disable();
-    }
-  }
-
-  startPhaseOneScore() {
-    if (this.audioFailed) return;
-    if (!this.context) this.start();
-    const context = this.context;
-    if (!context || context.state === "closed") return;
+    if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
+    this.lastUiPopTime = now;
     if (context.state !== "running") this.resumePromise = context.resume().catch(() => this.disable());
-    if (this.phaseOneVoices) return;
-
     try {
-      this.phaseOneVoices = [
-        this.createTone(110, "sine"),
-        this.createTone(164.81, "sine"),
-        this.createTone(220, "triangle"),
-      ];
-      this.phaseOnePulseVoices = [this.createTone(523.25, "sine"), this.createTone(783.99, "sine")];
-      for (const voice of [...this.phaseOneVoices, ...this.phaseOnePulseVoices]) voice.level.connect(this.convolver);
-      this.target(this.phaseOneVoices[0].level.gain, .016, 2.4);
-      this.target(this.phaseOneVoices[1].level.gain, .009, 2.8);
-      this.target(this.phaseOneVoices[2].level.gain, .005, 3.2);
-    } catch {
-      this.disable();
-    }
-  }
-
-  updatePhaseOneScore(sequence) {
-    if (!this.context || this.audioFailed || !this.phaseOneVoices) return;
-    const voicings = [
-      [110, 164.81, 220],
-      [123.47, 185, 246.94],
-      [130.81, 196, 261.63],
-      [98, 146.83, 196],
-      [110, 164.81, 220],
-    ];
-    const notes = voicings[Math.max(0, Math.min(voicings.length - 1, Math.round(sequence) - 1))];
-    for (let index = 0; index < this.phaseOneVoices.length; index++) {
-      this.target(this.phaseOneVoices[index].oscillator.frequency, notes[index], 1.8 + index * .35);
-    }
-  }
-
-  playPhaseOnePulse(sequence) {
-    if (!this.context || this.audioFailed || !this.phaseOnePulseVoices) return;
-    const now = this.audioTime();
-    if (!Number.isFinite(now)) return;
-    const voice = this.phaseOnePulseVoices[Math.round(sequence) % this.phaseOnePulseVoices.length];
-    try {
-      voice.oscillator.frequency.setTargetAtTime(sequence % 2 ? 659.25 : 587.33, now, .16);
-      voice.level.gain.cancelScheduledValues(now);
-      voice.level.gain.setValueAtTime(.0001, now);
-      voice.level.gain.exponentialRampToValueAtTime(.014, now + .34);
-      voice.level.gain.exponentialRampToValueAtTime(.0001, now + 2.6);
-    } catch {
-      this.disable();
-    }
+      if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
+      const { oscillator, level } = this.uiPopVoice;
+      oscillator.frequency.cancelScheduledValues(now);
+      oscillator.frequency.setValueAtTime(520, now);
+      oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
+      level.gain.cancelScheduledValues(now);
+      level.gain.setValueAtTime(.0001, now);
+      level.gain.exponentialRampToValueAtTime(.012, now + .008);
+      level.gain.exponentialRampToValueAtTime(.0001, now + .12);
+    } catch { this.disable(); }
   }
 
   destroy() {
