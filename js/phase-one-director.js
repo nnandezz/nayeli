@@ -47,10 +47,9 @@ export class PhaseOneDirector {
     this.screen = screen;
     this.ambientField = ambientField;
     this.content = screen.querySelector("#phase-one-content");
-    this.title = screen.querySelector("#phase-one-chapter");
     this.caption = screen.querySelector("#phase-one-caption");
     this.button = screen.querySelector("#phase-continue");
-    this.instruction = screen.querySelector(".phase-instruction");
+    this.instruction = screen.querySelector("#phase-one-instruction");
     this.started = false;
     this.completed = false;
     this.chapterIndex = 0;
@@ -67,7 +66,6 @@ export class PhaseOneDirector {
   showCurrent() {
     const chapter = CHAPTERS[this.chapterIndex];
     this.content.dataset.sequence = String(this.chapterIndex + 1);
-    this.title.textContent = chapter.title;
     this.caption.textContent = chapter.passages[this.passageIndex];
     this.ambientField.setPhaseOneSequence(this.chapterIndex + 1);
     this.completed = this.chapterIndex === CHAPTERS.length - 1 && this.passageIndex === chapter.passages.length - 1;
