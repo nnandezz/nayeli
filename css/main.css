@@ -235,7 +235,8 @@ body {
 
 .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
-.experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-passage="27"] { min-height: clamp(220px, 30svh, 260px); justify-content: center; }
+.experience[data-state="phase-one"] .phase-one-content[data-scene="phase-one-hook"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
+.experience[data-state="phase-one"] .phase-one-content[data-scene="phase-one-hook"] { min-height: min(260px, 38svh); justify-content: center; }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-expanded="true"] {
   max-height: calc(100svh - max(4svh, env(safe-area-inset-top)) - max(8svh, env(safe-area-inset-bottom)) - 16px);
@@ -764,7 +765,8 @@ body {
   .phase-one-content { top: 0; left: 50%; width: min(660px, calc(100vw - 32px)); max-height: min(46svh, 420px); padding: 16px 18px; transform: translate3d(-50%, calc(max(4svh, env(safe-area-inset-top)) + 12px), 0) scale(.99); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
-  .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-passage="27"] { min-height: min(250px, calc(46svh - 8px)); }
+  .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-one-hook"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
+  .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-one-hook"] { min-height: min(250px, 46svh); justify-content: center; }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .loading-label { margin-bottom: 19px; }
   .letter-layout { width: min(620px, 100%); }
@@ -1096,4 +1098,82 @@ body {
   .phase-two-prologue, .phase-two-memory { transition-duration: 450ms; }
   .phase-two-prologue > *, .phase-two-memory-content > * { transition-duration: 450ms !important; transition-delay: 0ms !important; }
   .phase-two-nav-button, .phase-two-spotify-link { transition-duration: 180ms; }
+}
+
+/* Horizontal card exchange for songs and character memories. */
+.experience[data-state="phase-two"] .phase-two-memory {
+  transition: transform 2000ms cubic-bezier(.22,.72,.2,1), opacity 1500ms cubic-bezier(.22,.72,.2,1), filter 1200ms ease;
+  will-change: transform, opacity;
+}
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right {
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(calc(-50% + 28vw), -50%, 0) scale(.96);
+}
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left {
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(calc(-50% - 28vw), -50%, 0) scale(.96);
+}
+.experience[data-state="phase-two"] .phase-two-memory.is-leaving-forward {
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(calc(-50% - 28vw), -50%, 0) scale(.96);
+}
+.experience[data-state="phase-two"] .phase-two-memory.is-leaving-backward {
+  opacity: 0;
+  filter: blur(7px);
+  transform: translate3d(calc(-50% + 28vw), -50%, 0) scale(.96);
+}
+
+/* Character memories use a complete, contained portrait beside the story. */
+.memory-character .phase-two-memory-content {
+  grid-template-columns: minmax(210px,.58fr) minmax(0,1fr);
+  grid-template-areas: "image header" "image copy";
+  align-content: center;
+  gap: clamp(16px,2.4vw,30px);
+}
+.memory-character .phase-two-memory-header { grid-area: header; grid-column: auto; align-self: end; }
+.memory-character .phase-two-memory-header .phase-two-category,
+.memory-character .phase-two-memory-title { text-align: left; }
+.memory-character .phase-two-image-wrap {
+  grid-area: image;
+  grid-column: auto;
+  grid-row: 1 / span 2;
+  width: 100%;
+  height: min(52svh,420px);
+  justify-self: stretch;
+  padding: 8px;
+  transform: none;
+}
+.memory-character .phase-two-image { object-fit: contain; }
+.memory-character .phase-two-memory-copy { grid-area: copy; grid-column: auto; min-width: 0; }
+
+@media (max-width: 700px) {
+  .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right { transform: translate3d(calc(-50% + 22vw),-50%,0) scale(.97); }
+  .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left { transform: translate3d(calc(-50% - 22vw),-50%,0) scale(.97); }
+  .experience[data-state="phase-two"] .phase-two-memory.is-leaving-forward { transform: translate3d(calc(-50% - 22vw),-50%,0) scale(.97); }
+  .experience[data-state="phase-two"] .phase-two-memory.is-leaving-backward { transform: translate3d(calc(-50% + 22vw),-50%,0) scale(.97); }
+  .memory-character .phase-two-memory-content {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "header" "image" "copy";
+    align-content: start;
+    gap: 12px;
+  }
+  .memory-character .phase-two-memory-header { grid-column: 1; grid-row: auto; }
+  .memory-character .phase-two-memory-header .phase-two-category,
+  .memory-character .phase-two-memory-title { text-align: center; }
+  .memory-character .phase-two-image-wrap {
+    grid-column: 1;
+    grid-row: auto;
+    width: min(100%,360px);
+    height: clamp(130px,23svh,205px);
+    justify-self: center;
+    padding: 6px;
+  }
+  .memory-character .phase-two-memory-copy { grid-column: 1; grid-row: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .experience[data-state="phase-two"] .phase-two-memory { transition-duration: 450ms; }
 }
