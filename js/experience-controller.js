@@ -57,7 +57,7 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, phaseTwoScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseTwoTransitionStart, onPhaseTwoStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, phaseTwoScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseTwoTransitionStart, onPhaseTwoResumeStart, onPhaseTwoStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
     this.screens = { invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, phaseOne: phaseOneScreen, phaseTwo: phaseTwoScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
@@ -76,6 +76,7 @@ export class ExperienceController {
     this.onWorldEntryStart = onWorldEntryStart;
     this.onPhaseOneStart = onPhaseOneStart;
     this.onPhaseTwoTransitionStart = onPhaseTwoTransitionStart;
+    this.onPhaseTwoResumeStart = onPhaseTwoResumeStart;
     this.onPhaseTwoStart = onPhaseTwoStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
@@ -158,6 +159,8 @@ export class ExperienceController {
       this.root.dataset.universeActive = "true";
       this.onWelcomeReached?.();
     }
+    if (this.state === "phase-one") this.progressStore.markPhaseOneReached();
+    if (this.state === "phase-two") this.progressStore.markPhaseTwoReached();
     this.render();
     this.busy = false;
 
@@ -178,6 +181,38 @@ export class ExperienceController {
   }
 
   async presentAfterLoad(route) {
+    if (route === "phase-one") {
+      this.mode = "guided";
+      this.currentPhaseId = "phase-one";
+      this.root.dataset.phase = "phase-one";
+      this.root.dataset.universeActive = "true";
+      this.root.dataset.worldEntered = "true";
+      this.onWelcomeReached?.();
+      this.onExperienceStart?.();
+      this.state = "phase-one";
+      this.render();
+      this.onPhaseOneStart?.();
+      const continueButton = this.screens.phaseOne.querySelector("#phase-continue");
+      if (continueButton) continueButton.disabled = false;
+      this.screens.phaseOne.focus({ preventScroll: true });
+      return true;
+    }
+    if (route === "phase-two") {
+      this.mode = "guided";
+      this.currentPhaseId = PHASE_TWO.id;
+      this.root.dataset.phase = PHASE_TWO.id;
+      this.root.dataset.universeActive = "true";
+      this.root.dataset.worldEntered = "true";
+      this.experienceStage.dataset.phase = PHASE_TWO.id;
+      this.onPhaseChange?.(PHASE_TWO, "guided");
+      this.onExperienceStart?.();
+      this.state = "phase-two";
+      this.render();
+      await this.onPhaseTwoResumeStart?.();
+      this.onPhaseTwoStart?.();
+      this.screens.phaseTwo.focus({ preventScroll: true });
+      return true;
+    }
     if (route === "free") {
       this.mode = "free";
       this.currentPhaseId = null;

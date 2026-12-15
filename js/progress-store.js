@@ -2,6 +2,8 @@ const STORAGE_KEY = "nayeli-experience-progress-v1";
 
 const DEFAULT_PROGRESS = Object.freeze({
   welcomeLetterClosed: false,
+  phaseOneReached: false,
+  phaseTwoReached: false,
   guidedStoryCompleted: false,
   freeModeUnlocked: false,
 });
@@ -29,6 +31,8 @@ export class ProgressStore {
       const stored = JSON.parse(raw);
       return {
         welcomeLetterClosed: stored.welcomeLetterClosed === true,
+        phaseOneReached: stored.phaseOneReached === true,
+        phaseTwoReached: stored.phaseTwoReached === true,
         guidedStoryCompleted: stored.guidedStoryCompleted === true,
         freeModeUnlocked: stored.freeModeUnlocked === true && stored.guidedStoryCompleted === true,
       };
@@ -45,6 +49,8 @@ export class ProgressStore {
   getEntryRoute() {
     const progress = this.getProgress();
     if (progress.freeModeUnlocked && progress.guidedStoryCompleted) return "free";
+    if (progress.phaseTwoReached) return "phase-two";
+    if (progress.phaseOneReached) return "phase-one";
     if (progress.welcomeLetterClosed) return "guided";
     return "welcome";
   }
@@ -53,10 +59,20 @@ export class ProgressStore {
     return this.save({ ...this.getProgress(), welcomeLetterClosed: true });
   }
 
+  markPhaseOneReached() {
+    return this.save({ ...this.getProgress(), welcomeLetterClosed: true, phaseOneReached: true });
+  }
+
+  markPhaseTwoReached() {
+    return this.save({ ...this.getProgress(), welcomeLetterClosed: true, phaseOneReached: true, phaseTwoReached: true });
+  }
+
   completeGuidedStory() {
     return this.save({
       ...this.getProgress(),
       welcomeLetterClosed: true,
+      phaseOneReached: true,
+      phaseTwoReached: true,
       guidedStoryCompleted: true,
       freeModeUnlocked: true,
     });
@@ -65,6 +81,8 @@ export class ProgressStore {
   save(progress) {
     this.memory = {
       welcomeLetterClosed: progress.welcomeLetterClosed === true,
+      phaseOneReached: progress.phaseOneReached === true,
+      phaseTwoReached: progress.phaseTwoReached === true,
       guidedStoryCompleted: progress.guidedStoryCompleted === true,
       freeModeUnlocked: progress.freeModeUnlocked === true && progress.guidedStoryCompleted === true,
     };

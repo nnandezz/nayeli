@@ -84,6 +84,12 @@ const controller = new ExperienceController({
       ambience.startPhaseTwoChapterTransition(),
     ]);
   },
+  onPhaseTwoResumeStart: () => {
+    phaseTwoMusicMode = true;
+    ambience.setLavaPalette("blue", 0);
+    ambience.paint(performance.now());
+    void phaseTwoAudio.enterMusicSection();
+  },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;

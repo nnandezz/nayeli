@@ -141,6 +141,7 @@ export class PhaseTwoDirector {
       if (button.dataset.phaseTwoAction === "title-continue") void this.showAnnouncement();
       else if (button.dataset.phaseTwoAction === "announcement-continue") void this.goTo(0);
       else if (button.dataset.phaseTwoAction === "track-toggle") void this.audio.toggle(button.dataset.trackId);
+      else if (button.dataset.phaseTwoAction === "loop-toggle") this.audio.toggleLoop(button.dataset.trackId);
     });
     this.previousButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current - 1); });
     this.nextButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current === MEMORIES.length - 1 ? -1 : this.current + 1); });
@@ -177,8 +178,9 @@ export class PhaseTwoDirector {
 
   async transitionTo(nextStep, index = this.current) {
     this.busy = true;
+    if (this.step === "memory" && nextStep === "memory") this.nextButton.textContent = "Preparando recuerdo…";
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
-    this.navigation.hidden = true;
+    if (nextStep !== "memory") this.navigation.hidden = true;
     const active = this.step === "title" ? this.title : this.step === "announcement" ? this.announcement : this.memory;
     if (!active.hidden) active.classList.add("is-leaving");
     const stopAudio = this.step === "memory" ? this.audio.stop() : Promise.resolve();
@@ -192,7 +194,8 @@ export class PhaseTwoDirector {
       this.memory.replaceChildren(this.createMemory(MEMORIES[index], index));
       this.memory.scrollTop = 0;
       this.memory.className = `phase-two-memory layout-${MEMORIES[index].layout} is-entering`;
-      this.previousButton.textContent = index === 0 ? "Presentación" : "Anterior";
+      this.previousButton.textContent = "Anterior";
+      this.previousButton.hidden = index === 0;
       this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al anuncio" : "Continuar";
       this.counter.textContent = `Recuerdo ${index + 1} de ${MEMORIES.length}`;
     } else {
@@ -212,10 +215,11 @@ export class PhaseTwoDirector {
     }, this.reducedMotion ? 0 : 40);
     await wait(this.reducedMotion ? 0 : 850);
     this.navigation.hidden = nextStep !== "memory";
+    if (nextStep !== "memory") this.previousButton.hidden = false;
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = false; });
     this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
     this.busy = false;
-    if (nextStep === "memory" && MEMORIES[index]?.kind === "song") void this.audio.toggle(MEMORIES[index].trackId);
+    if (nextStep === "memory" && MEMORIES[index]?.kind === "song") void this.audio.startTrack(MEMORIES[index].trackId);
     return true;
   }
 

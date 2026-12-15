@@ -1,9 +1,9 @@
 export const MEMORY_TRACKS = Object.freeze([
-  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "assets/audio/spotify/acelera.mp3" },
-  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "assets/audio/spotify/aire.mp3" },
-  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "assets/audio/spotify/porquesera.mp3" },
-  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "assets/audio/spotify/galdar.mp3" },
-  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "assets/audio/spotify/columbia.mp3" },
+  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "assets/audio/spotify/acelera.mp3", cover: "assets/images/recuerdos/acelera.jpg" },
+  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "assets/audio/spotify/aire.mp3", cover: "assets/images/recuerdos/aire.jpg" },
+  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "assets/audio/spotify/porquesera.mp3", cover: "assets/images/recuerdos/porquesera.jpg" },
+  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "assets/audio/spotify/galdar.mp3", cover: "assets/images/recuerdos/galdar.jpg" },
+  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "assets/audio/spotify/columbia.mp3", cover: "assets/images/recuerdos/columbia.jpg" },
 ]);
 
 const makeNode = (tag, className, text) => {
@@ -28,7 +28,9 @@ export class PhaseTwoAudio {
     this.fadeFrame = 0;
     this.fadeVersion = 0;
     this.fadeResolve = null;
-    this.commandPending = false;
+    this.desiredPlaying = false;
+    this.loopEnabled = true;
+    this.playbackVersion = 0;
     this.onUpdate = null;
     this.trackElement.preload = "none";
     this.trackElement.volume = 0;
@@ -72,15 +74,21 @@ export class PhaseTwoAudio {
   createPlayer(trackId) {
     const track = this.getTrack(trackId);
     if (!track) return null;
+    if (this.currentTrackId !== track.id) {
+      this.loopEnabled = true;
+      this.trackElement.loop = true;
+    }
     const player = makeNode("section", "memory-player");
     player.dataset.trackId = track.id;
 
     const cover = makeNode("div", "memory-player-cover");
     cover.dataset.track = track.id;
-    cover.setAttribute("aria-hidden", "true");
-    cover.append(makeNode("span", "memory-player-cover-orbit"));
-    cover.append(makeNode("span", "memory-player-cover-title", track.title));
-    cover.append(makeNode("span", "memory-player-cover-album", track.album));
+    const coverImage = makeNode("img", "memory-player-cover-image");
+    coverImage.src = track.cover;
+    coverImage.alt = `Portada de ${track.title}`;
+    coverImage.loading = "lazy";
+    coverImage.decoding = "async";
+    cover.append(coverImage);
     player.append(cover);
 
     const details = makeNode("div", "memory-player-details");
@@ -99,15 +107,25 @@ export class PhaseTwoAudio {
     playButton.append(makeNode("span", "memory-player-button-label", "Comprobando audio…"));
     controls.append(playButton);
 
-    const progress = makeNode("div", "memory-player-progress");
-    progress.setAttribute("role", "progressbar");
-    progress.setAttribute("aria-label", `Progreso de ${track.title}`);
-    progress.setAttribute("aria-valuemin", "0");
-    progress.setAttribute("aria-valuemax", "100");
-    progress.setAttribute("aria-valuenow", "0");
-    const progressFill = makeNode("span", "memory-player-progress-fill");
-    progress.append(progressFill);
+    const progress = makeNode("input", "memory-player-progress");
+    progress.type = "range";
+    progress.min = "0";
+    progress.max = "1000";
+    progress.value = "0";
+    progress.step = "1";
+    progress.setAttribute("aria-label", `Posición de ${track.title}`);
+    progress.disabled = true;
+    progress.dataset.phaseTwoAction = "track-seek";
+    progress.dataset.trackId = track.id;
+    progress.addEventListener("input", () => { progress.dataset.seeking = "true"; this.previewSeek(player, progress.value); });
+    progress.addEventListener("change", () => { delete progress.dataset.seeking; this.seek(track.id, progress.value); });
     controls.append(progress);
+    const loopButton = makeNode("button", "memory-player-loop is-active", "Bucle activado");
+    loopButton.type = "button";
+    loopButton.dataset.phaseTwoAction = "loop-toggle";
+    loopButton.dataset.trackId = track.id;
+    loopButton.setAttribute("aria-pressed", "true");
+    controls.append(loopButton);
     const times = makeNode("div", "memory-player-times");
     times.append(makeNode("span", "memory-player-current-time", "0:00"));
     times.append(makeNode("span", "memory-player-duration", "--:--"));
@@ -130,7 +148,7 @@ export class PhaseTwoAudio {
     const status = player.querySelector(".memory-player-status");
     const ready = this.isReady(trackId);
     const playing = this.currentTrackId === trackId && !this.trackElement.paused;
-    button.disabled = !ready || this.commandPending;
+    button.disabled = !ready;
     button.classList.toggle("is-playing", playing);
     label.textContent = !ready
       ? this.availability.get(trackId) === "checking" ? "Comprobando audio…" : "Instrumental no disponible"
@@ -140,7 +158,13 @@ export class PhaseTwoAudio {
       ? "Comprobando si el instrumental está disponible…"
       : ready ? playing ? "Reproducción en curso" : "Instrumental disponible"
         : "El MP3 se añadirá en assets/audio/spotify/.";
-    if (playing) this.updateProgress(player);
+    const seek = player.querySelector(".memory-player-progress");
+    const loop = player.querySelector(".memory-player-loop");
+    seek.disabled = !ready || !(Number.isFinite(this.trackElement.duration) && this.trackElement.duration > 0);
+    loop.classList.toggle("is-active", this.loopEnabled);
+    loop.setAttribute("aria-pressed", String(this.loopEnabled));
+    loop.textContent = this.loopEnabled ? "Bucle activado" : "Bucle desactivado";
+    this.updateProgress(player);
   }
 
   updateUi() {
@@ -151,12 +175,10 @@ export class PhaseTwoAudio {
     const duration = Number.isFinite(this.trackElement.duration) ? this.trackElement.duration : 0;
     const currentTime = Number.isFinite(this.trackElement.currentTime) ? this.trackElement.currentTime : 0;
     const percentage = duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
-    const fill = player.querySelector(".memory-player-progress-fill");
     const progress = player.querySelector(".memory-player-progress");
     const current = player.querySelector(".memory-player-current-time");
     const total = player.querySelector(".memory-player-duration");
-    fill.style.transform = `scaleX(${percentage / 100})`;
-    progress.setAttribute("aria-valuenow", String(Math.round(percentage)));
+    if (progress.dataset.seeking !== "true") progress.value = String(Math.round(percentage * 10));
     current.textContent = this.formatTime(currentTime);
     total.textContent = duration > 0 ? this.formatTime(duration) : "--:--";
   }
@@ -168,40 +190,75 @@ export class PhaseTwoAudio {
 
   async toggle(trackId) {
     const track = this.getTrack(trackId);
-    if (!track || !this.isReady(trackId) || this.commandPending) return false;
-    this.commandPending = true;
-    try {
-      if (this.currentTrackId === trackId && !this.trackElement.paused) {
-        const faded = await this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
-        if (!faded) return false;
-        this.trackElement.pause();
-        this.updateUi();
-        return true;
-      }
+    if (!track || !this.isReady(trackId)) return false;
+    if (this.currentTrackId !== trackId) return this.startTrack(trackId);
+    this.desiredPlaying = !this.desiredPlaying;
+    return this.syncPlayback(trackId);
+  }
 
-      this.cancelFade();
-      if (this.currentTrackId !== trackId) {
-        this.trackElement.pause();
-        this.trackElement.src = track.src;
-        this.trackElement.load();
-        this.trackElement.currentTime = 0;
-      }
-      this.currentTrackId = trackId;
-      this.trackElement.volume = .001;
-      let playback;
-      try { playback = this.trackElement.play(); }
-      catch { this.clearRejectedPlayback(trackId); return false; }
-      this.updateUi();
-      try { await playback; }
-      catch { this.clearRejectedPlayback(trackId); return false; }
-      if (this.currentTrackId !== trackId) return false;
-      const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
+  async startTrack(trackId) {
+    const track = this.getTrack(trackId);
+    if (!track || !this.isReady(trackId)) return false;
+    if (this.currentTrackId && this.currentTrackId !== trackId) await this.stop();
+    const version = ++this.playbackVersion;
+    this.cancelFade();
+    this.trackElement.pause();
+    this.trackElement.src = track.src;
+    this.trackElement.loop = true;
+    this.loopEnabled = true;
+    this.trackElement.load();
+    try { this.trackElement.currentTime = 0; } catch {}
+    this.currentTrackId = trackId;
+    this.desiredPlaying = true;
+    this.trackElement.volume = 0;
+    this.updateUi();
+    try { await this.trackElement.play(); }
+    catch { if (version === this.playbackVersion) this.clearRejectedPlayback(trackId); return false; }
+    if (version !== this.playbackVersion) return false;
+    const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), 5000);
+    this.updateUi();
+    return faded;
+  }
+
+  async syncPlayback(trackId) {
+    const version = ++this.playbackVersion;
+    this.cancelFade();
+    if (this.desiredPlaying) {
+      try { await this.trackElement.play(); }
+      catch { if (version === this.playbackVersion) this.desiredPlaying = false; this.updateUi(); return false; }
+      if (version !== this.playbackVersion) return false;
+      const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), 5000);
       this.updateUi();
       return faded;
-    } finally {
-      this.commandPending = false;
-      this.updateUi();
     }
+    const faded = await this.fadeVolumes(0, this.getAmbientTarget(), 5000);
+    if (faded && version === this.playbackVersion && this.currentTrackId === trackId && !this.desiredPlaying) this.trackElement.pause();
+    this.updateUi();
+    return faded;
+  }
+
+  toggleLoop(trackId) {
+    if (trackId !== this.currentTrackId) return false;
+    this.loopEnabled = !this.loopEnabled;
+    this.trackElement.loop = this.loopEnabled;
+    this.updateUi();
+    return true;
+  }
+
+  seek(trackId, value) {
+    if (trackId !== this.currentTrackId) return false;
+    const duration = this.trackElement.duration;
+    if (!(Number.isFinite(duration) && duration > 0)) return false;
+    const fraction = Math.max(0, Math.min(1, Number(value) / 1000));
+    try { this.trackElement.currentTime = fraction * duration; }
+    catch { return false; }
+    this.updateUi();
+    return true;
+  }
+
+  previewSeek(player, value) {
+    const duration = Number.isFinite(this.trackElement.duration) ? this.trackElement.duration : 0;
+    player.querySelector(".memory-player-current-time").textContent = this.formatTime((Number(value) / 1000) * duration);
   }
 
   clearRejectedPlayback(trackId) {
@@ -210,13 +267,17 @@ export class PhaseTwoAudio {
     this.trackElement.pause();
     this.trackElement.volume = 0;
     this.currentTrackId = null;
+    this.desiredPlaying = false;
     this.updateUi();
   }
 
-  stop({ duration = this.reducedMotion ? 250 : 5000 } = {}) {
+  stop({ duration = 5000 } = {}) {
+    const version = ++this.playbackVersion;
+    this.desiredPlaying = false;
     const hasTrack = this.currentTrackId !== null;
     const completion = this.fadeVolumes(0, this.getAmbientTarget(), hasTrack ? duration : 0);
     return completion.then(() => {
+      if (version !== this.playbackVersion) return false;
       this.trackElement.pause();
       try { this.trackElement.currentTime = 0; } catch {}
       this.currentTrackId = null;
@@ -226,8 +287,9 @@ export class PhaseTwoAudio {
   }
 
   async finishTrack() {
-    await this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
-    this.currentTrackId = null;
+    if (this.loopEnabled) return;
+    this.desiredPlaying = false;
+    this.trackElement.volume = 0;
     this.updateUi();
   }
 
@@ -238,6 +300,7 @@ export class PhaseTwoAudio {
     this.trackElement.pause();
     this.trackElement.volume = 0;
     this.currentTrackId = null;
+    this.desiredPlaying = false;
     void this.fadeVolumes(0, this.getAmbientTarget(), this.reducedMotion ? 250 : 5000);
     this.updateUi();
   }
