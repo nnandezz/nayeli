@@ -188,6 +188,10 @@ body {
 
 .phase-one-content {
   position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.8vh, 24px);
   width: min(660px, calc(100vw - 48px));
   max-height: min(76svh, 700px);
   overflow: auto;
@@ -228,6 +232,7 @@ body {
 }
 
 .phase-one-caption {
+  width: 100%;
   margin: 0;
   color: rgba(255, 255, 255, .94);
   font-family: "SF Pro Display", "SF Pro", Georgia, serif;
@@ -241,7 +246,7 @@ body {
   transition: opacity 600ms var(--ease-cinema), filter 650ms var(--ease-cinema), transform 700ms var(--ease-cinema);
 }
 
-.phase-one-content { padding-top: clamp(24px, 4vw, 42px); }
+.phase-one-content { padding-top: clamp(24px, 4vw, 42px); text-align: center; }
 
 .phase-one-caption.is-leaving {
   opacity: 0;
@@ -250,9 +255,10 @@ body {
 }
 
 .phase-instruction { margin: 0; color: rgba(255,255,255,.76); font-size: 12px; letter-spacing: .035em; text-align: center; text-shadow: 0 1px 14px rgba(0,0,0,.45); }
-.phase-continue { min-width: 156px; opacity: 0; pointer-events: none; }
+.phase-continue { min-width: 156px; align-self: center; opacity: 0; pointer-events: none; }
 .experience[data-state="origin-story"] #origin-continue,
 .experience[data-state="phase-one"] #phase-continue { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+.experience[data-state="phase-one"] #phase-continue:disabled { opacity: .58; filter: saturate(.62); cursor: wait; }
 
 .phase-one-content[data-sequence="1"] { top: 7svh; left: 50%; transform: translate3d(-50%, 12px, 0) scale(.99); }
 .experience[data-state="phase-one-transition"] .phase-one-content[data-sequence="1"],
