@@ -196,6 +196,7 @@ body {
   filter: blur(8px);
   transform: translate3d(0, 12px, 0) scale(.99);
   transition: opacity 1300ms var(--ease-cinema), filter 1400ms var(--ease-cinema), transform 1500ms var(--ease-cinema);
+  transition: opacity 1300ms var(--ease-cinema), filter 1400ms var(--ease-cinema), transform 1500ms var(--ease-cinema), top 900ms var(--ease-cinema), left 900ms var(--ease-cinema), right 900ms var(--ease-cinema), bottom 900ms var(--ease-cinema), width 900ms var(--ease-cinema);
   scrollbar-width: thin;
   overscroll-behavior: contain;
   touch-action: pan-y;
