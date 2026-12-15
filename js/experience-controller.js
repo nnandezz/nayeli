@@ -218,6 +218,10 @@ export class ExperienceController {
     return this.transition("origin-story", "phase-one-transition", "phase-one", {
       duration: this.duration,
       before: () => { this.onPhaseOneStart?.(); },
+      after: () => {
+        const continueButton = this.screens.phaseOne.querySelector("#phase-continue");
+        if (continueButton) continueButton.disabled = false;
+      },
     });
   }
 

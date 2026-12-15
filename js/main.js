@@ -90,7 +90,7 @@ const startUniverseMusic = () => {
     const startedAt = performance.now();
     const fade = now => {
       const progress = Math.min(1, (now - startedAt) / 4500);
-      universeMusic.volume = .7 * progress;
+      universeMusic.volume = .49 * progress;
       if (progress < 1) requestAnimationFrame(fade);
     };
     requestAnimationFrame(fade);

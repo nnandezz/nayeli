@@ -44,11 +44,6 @@ export class PhaseOneDirector {
     this.button.addEventListener("click", () => { void this.advance(); });
   }
 
-  passageDuration(text) {
-    const wordCount = text.trim().split(/\s+/).length;
-    return Math.max(5_200, Math.min(11_500, Math.round(wordCount * 286 + 1_800)));
-  }
-
   showCurrent() {
     const passage = PASSAGES[this.index];
     this.content.dataset.sequence = String(Math.min(5, Math.max(1, Math.ceil((this.index + 1) / 5))));
@@ -57,10 +52,6 @@ export class PhaseOneDirector {
     this.ambientField.setPhaseOneSequence(passage.scene);
     this.button.hidden = false;
     this.button.disabled = true;
-    window.clearTimeout(this.readTimer);
-    this.readTimer = window.setTimeout(() => {
-      if (!this.busy) this.button.disabled = false;
-    }, this.passageDuration(passage.text));
   }
 
   async advance() {
@@ -70,16 +61,16 @@ export class PhaseOneDirector {
     this.caption.classList.add("is-leaving");
     await wait(500);
     if (this.index === PASSAGES.length - 1) {
-      await this.onPhaseTwoStart?.();
+      const transitioned = await this.onPhaseTwoStart?.();
       this.busy = false;
+      if (!transitioned) this.button.disabled = false;
       return;
     }
     this.showCurrentAt(++this.index);
     this.caption.classList.remove("is-leaving");
     await wait(650);
     this.busy = false;
-    window.clearTimeout(this.readTimer);
-    this.readTimer = window.setTimeout(() => { this.button.disabled = false; }, this.passageDuration(PASSAGES[this.index].text));
+    this.button.disabled = false;
   }
 
   showCurrentAt(index) {

@@ -588,13 +588,23 @@ export class AmbientField {
     let greenX = w * (.68 + Math.sin(t * .21 + 1.8) * .025);
     let greenY = h * (.51 + Math.cos(t * .28 + .7) * .035);
     let radius = minSide * .115;
+    let pinkRadius = radius;
+    let greenRadius = radius;
     let showPink = true;
     let showGreen = true;
     let opacityPink = 1;
     let opacityGreen = 1;
 
-    if (scene === "first-soul") showGreen = false;
-    if (scene === "second-soul") { pinkX = w * .34; greenX = w * .66; }
+    if (scene === "first-soul") {
+      showGreen = false;
+      pinkRadius *= ease(elapsed / (this.reducedMotion ? 450 : 1450));
+    }
+    if (scene === "second-soul") {
+      pinkX = w * .34;
+      greenX = w * .66;
+      greenRadius *= ease(elapsed / (this.reducedMotion ? 450 : 1650));
+      opacityGreen = ease(elapsed / (this.reducedMotion ? 450 : 1250));
+    }
     if (scene === "encounter" || scene === "union") {
       const orbit = t * .22;
       pinkX = w * (.5 + Math.cos(orbit) * .21);
@@ -605,10 +615,10 @@ export class AmbientField {
     }
     if (scene === "void-soul-one") {
       showGreen = false;
-      radius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
+      pinkRadius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
     }
     if (scene === "void-soul-two") {
-      radius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
+      greenRadius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
       opacityGreen = ease((elapsed - 350) / (this.reducedMotion ? 250 : 1250));
     }
     if (scene === "approach") {
@@ -626,6 +636,7 @@ export class AmbientField {
       greenX = w * .5 + separation;
       pinkY = greenY = h * .5;
       radius = minSide * (.12 + .045 * fuse);
+      pinkRadius = greenRadius = radius;
     }
     if (scene === "zero-point") {
       const pulse = this.reducedMotion ? 0 : Math.sin(t * 4.5) * .01;
@@ -633,6 +644,7 @@ export class AmbientField {
       greenX = w * .5 + minSide * .025;
       pinkY = greenY = h * .5;
       radius = minSide * (.17 + pulse);
+      pinkRadius = greenRadius = radius;
     }
     if (scene === "origin-explosion") {
       const blast = ease(elapsed / (this.reducedMotion ? 650 : 2550));
@@ -680,8 +692,8 @@ export class AmbientField {
       this.drawSoulBridge(pinkX, pinkY, greenX, greenY, minSide, t, 3);
       if (scene === "union" || scene === "fusion") this.drawSharedOrbit(w, h, minSide, t, 3);
     }
-    if (showPink) this.drawSoulMass(pinkX, pinkY, Math.max(1, radius), t, pink, 0, opacityPink);
-    if (showGreen) this.drawSoulMass(greenX, greenY, Math.max(1, radius), t, green, 1, opacityGreen);
+    if (showPink) this.drawSoulMass(pinkX, pinkY, Math.max(1, pinkRadius), t, pink, 0, opacityPink);
+    if (showGreen) this.drawSoulMass(greenX, greenY, Math.max(1, greenRadius), t, green, 1, opacityGreen);
     if (scene === "zero-point") {
       const rings = 3;
       for (let i = 0; i < rings; i++) {

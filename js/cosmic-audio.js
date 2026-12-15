@@ -430,7 +430,7 @@ export class CosmicSequenceAudio {
       oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
       level.gain.cancelScheduledValues(now);
       level.gain.setValueAtTime(.0001, now);
-      level.gain.exponentialRampToValueAtTime(.012, now + .008);
+      level.gain.exponentialRampToValueAtTime(.04, now + .01);
       level.gain.exponentialRampToValueAtTime(.0001, now + .12);
     } catch { this.disable(); }
   }
