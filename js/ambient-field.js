@@ -49,6 +49,14 @@ export class AmbientField {
     this.reducedMotion = reducedMotion;
     this.sequenceAudio = new CosmicSequenceAudio();
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
+    this.phaseOneSequence = 0;
+    this.phaseOneParticles = Array.from({ length: this.lowPower ? 28 : 54 }, (_, index) => ({
+      x: seededUnit(index, 1),
+      y: seededUnit(index, 2),
+      radius: .55 + seededUnit(index, 3) * 1.65,
+      phase: seededUnit(index, 4) * Math.PI * 2,
+      hue: index % 2,
+    }));
     this.width = 0;
     this.height = 0;
     this.frame = 0;
@@ -192,6 +200,20 @@ export class AmbientField {
     this.intensityAnimation = null;
     if (!this.reducedMotion) this.start();
     this.paint(performance.now());
+  }
+
+  startPhaseOneAudio() {
+    this.runAudio("startPhaseOneScore");
+  }
+
+  setPhaseOneSequence(sequence) {
+    const next = Math.max(0, Math.min(5, Math.round(Number(sequence) || 0)));
+    if (!next || next === this.phaseOneSequence) return;
+    this.phaseOneSequence = next;
+    this.runAudio("updatePhaseOneScore", next);
+    if (next > 1) this.runAudio("playPhaseOnePulse", next);
+    if (this.reducedMotion) this.paint(performance.now());
+    else this.start();
   }
 
   getIntensity(timestamp) {
@@ -353,6 +375,7 @@ export class AmbientField {
       ctx.fillStyle = "#04120d";
       ctx.fillRect(0, 0, w, h);
       this.drawLava(timestamp / 1000);
+      if (this.phaseOneSequence) this.drawPhaseOne(timestamp / 1000);
       return;
     }
 
@@ -479,6 +502,258 @@ export class AmbientField {
     ctx.fillStyle = center;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = "source-over";
+  }
+
+  drawPhaseOne(motion) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const sequence = this.phaseOneSequence;
+    const t = this.reducedMotion ? 0 : motion;
+    const pink = [255, 82, 184];
+    const green = [74, 255, 165];
+    let pinkX;
+    let pinkY;
+    let greenX;
+    let greenY;
+    let radius;
+
+    if (sequence === 1) {
+      pinkX = w * (.29 + Math.sin(t * .29) * .028);
+      pinkY = h * (.59 + Math.sin(t * .43) * .036);
+      greenX = w * (.71 + Math.sin(t * .23 + 1.8) * .03);
+      greenY = h * (.58 + Math.cos(t * .37 + .7) * .04);
+      radius = minSide * .132;
+    } else if (sequence === 2) {
+      pinkX = w * (.27 + Math.sin(t * .24) * .035);
+      pinkY = h * (.56 + Math.sin(t * .35) * .045);
+      greenX = w * (.73 + Math.sin(t * .24 + 1.2) * .035);
+      greenY = h * (.56 + Math.cos(t * .34 + .8) * .045);
+      radius = minSide * .105;
+    } else if (sequence === 3) {
+      const orbit = t * .24;
+      pinkX = w * (.5 + Math.cos(orbit) * .18);
+      pinkY = h * (.47 + Math.sin(orbit) * .16);
+      greenX = w * (.5 + Math.cos(orbit + Math.PI) * .18);
+      greenY = h * (.47 + Math.sin(orbit + Math.PI) * .16);
+      radius = minSide * .087;
+    } else if (sequence === 4) {
+      pinkX = w * (.32 + Math.sin(t * .12) * .035);
+      pinkY = h * (.46 + Math.cos(t * .13) * .03);
+      greenX = w * (.49 + Math.sin(t * .11 + 1.2) * .035);
+      greenY = h * (.53 + Math.cos(t * .12 + .8) * .035);
+      radius = minSide * .057;
+    } else {
+      pinkX = w * (.455 + Math.sin(t * .14) * .035);
+      pinkY = h * (.44 + Math.sin(t * .16) * .028);
+      greenX = w * (.56 + Math.sin(t * .14 + 2.2) * .035);
+      greenY = h * (.44 + Math.cos(t * .16 + .6) * .03);
+      radius = minSide * .09;
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    if (sequence >= 2 && sequence <= 3) this.drawSoulBridge(pinkX, pinkY, greenX, greenY, minSide, t, sequence);
+    if (sequence >= 3) this.drawSharedOrbit(w, h, minSide, t, sequence);
+    if (sequence >= 4) this.drawNewWorldDetails(w, h, minSide, t, sequence);
+    const energyOpacity = sequence >= 4 ? .88 : 1;
+    this.drawSoulMass(pinkX, pinkY, radius, t, pink, 0, energyOpacity);
+    this.drawSoulMass(greenX, greenY, radius, t, green, 1, energyOpacity);
+    ctx.restore();
+  }
+
+  drawSoulMass(x, y, radius, motion, color, identity, opacity) {
+    const ctx = this.context;
+    const [red, green, blue] = color;
+    const pulse = this.reducedMotion ? 1 : 1 + Math.sin(motion * (1.3 + identity * .12) + identity * 1.7) * .065;
+    const r = radius * pulse;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = opacity;
+    ctx.shadowColor = `rgba(${red},${green},${blue},.78)`;
+    ctx.shadowBlur = r * .8;
+    const halo = ctx.createRadialGradient(0, 0, r * .12, 0, 0, r * 2.35);
+    halo.addColorStop(0, `rgba(${red},${green},${blue},.32)`);
+    halo.addColorStop(.38, `rgba(${red},${green},${blue},.14)`);
+    halo.addColorStop(1, `rgba(${red},${green},${blue},0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(-r * 2.4, -r * 2.4, r * 4.8, r * 4.8);
+
+    ctx.shadowBlur = r * .32;
+    ctx.beginPath();
+    for (let point = 0; point <= 56; point++) {
+      const angle = point / 56 * Math.PI * 2;
+      const wave = this.reducedMotion ? 0 : Math.sin(angle * 3 + motion * .92 + identity) * .075 + Math.sin(angle * 7 - motion * .67 + identity * 2) * .045 + Math.cos(angle * 5 + motion * .48) * .035;
+      const edge = r * (1 + wave);
+      const px = Math.cos(angle) * edge * (1 + Math.sin(motion * .18 + identity) * .035);
+      const py = Math.sin(angle) * edge * (1 + Math.cos(motion * .2 + identity) * .045);
+      if (point === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const body = ctx.createRadialGradient(-r * .26, -r * .34, r * .04, 0, 0, r * 1.1);
+    body.addColorStop(0, `rgba(255,255,255,.92)`);
+    body.addColorStop(.16, `rgba(${red},${green},${blue},.9)`);
+    body.addColorStop(.56, `rgba(${red},${green},${blue},.58)`);
+    body.addColorStop(1, `rgba(${red},${green},${blue},.08)`);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${red},${green},${blue},.84)`;
+    ctx.lineWidth = Math.max(1.2, r * .035);
+    ctx.stroke();
+
+    ctx.globalAlpha = opacity * .62;
+    ctx.lineWidth = Math.max(1, r * .018);
+    ctx.strokeStyle = `rgba(255,255,255,.8)`;
+    ctx.shadowBlur = r * .35;
+    for (let filament = 0; filament < 5; filament++) {
+      const angle = filament * 1.256 + motion * (this.reducedMotion ? 0 : .18) * (identity ? -1 : 1);
+      const reach = r * (.72 + .12 * Math.sin(motion * .6 + filament));
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * r * .12, Math.sin(angle) * r * .12);
+      ctx.quadraticCurveTo(Math.cos(angle + .72) * reach * .58, Math.sin(angle - .55) * reach * .62, Math.cos(angle) * reach, Math.sin(angle) * reach);
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = opacity;
+    const core = ctx.createRadialGradient(-r * .24, -r * .28, 0, 0, 0, r * .57);
+    core.addColorStop(0, "rgba(255,255,255,.94)");
+    core.addColorStop(.32, `rgba(${red},${green},${blue},.88)`);
+    core.addColorStop(1, `rgba(${red},${green},${blue},0)`);
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * .57, 0, Math.PI * 2);
+    ctx.fill();
+
+    const particles = this.lowPower ? 12 : 20;
+    for (let index = 0; index < particles; index++) {
+      const angle = index * 2.399 + motion * (this.reducedMotion ? 0 : .24) * (identity ? -1 : 1);
+      const orbit = r * (1.2 + ((index * 7) % 11) * .085);
+      const sparkle = .58 + .42 * Math.sin(motion * 1.8 + index * 2.1 + identity);
+      ctx.globalAlpha = opacity * sparkle;
+      ctx.fillStyle = index % 4 === 0 ? "rgba(255,255,255,.94)" : `rgba(${red},${green},${blue},.9)`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * orbit, Math.sin(angle) * orbit, Math.max(.8, r * (.012 + (index % 3) * .004)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawSoulBridge(x1, y1, x2, y2, minSide, motion, sequence) {
+    const ctx = this.context;
+    const midpointX = (x1 + x2) * .5;
+    const midpointY = (y1 + y2) * .5 + Math.sin(motion * .7) * minSide * .04;
+    const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+    gradient.addColorStop(0, "rgba(255,82,184,0)");
+    gradient.addColorStop(.34, "rgba(255,102,198,.56)");
+    gradient.addColorStop(.52, "rgba(233,255,242,.5)");
+    gradient.addColorStop(.72, "rgba(74,255,165,.56)");
+    gradient.addColorStop(1, "rgba(74,255,165,0)");
+    ctx.save();
+    ctx.strokeStyle = gradient;
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(217,255,236,.58)";
+    ctx.shadowBlur = minSide * .055;
+    ctx.lineWidth = minSide * (sequence === 2 ? .016 : .011);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(midpointX, midpointY, x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = .68;
+    ctx.shadowBlur = minSide * .025;
+    ctx.lineWidth = Math.max(1, minSide * .003);
+    for (let wave = 0; wave < 3; wave++) {
+      const offset = (wave - 1) * minSide * .025;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 + offset * .25);
+      ctx.quadraticCurveTo(midpointX, midpointY + offset + Math.sin(motion * .8 + wave) * minSide * .018, x2, y2 - offset * .25);
+      ctx.stroke();
+    }
+    const pulse = (motion * .22 % 1 + 1) % 1;
+    const pulseX = (1 - pulse) * (1 - pulse) * x1 + 2 * (1 - pulse) * pulse * midpointX + pulse * pulse * x2;
+    const pulseY = (1 - pulse) * (1 - pulse) * y1 + 2 * (1 - pulse) * pulse * midpointY + pulse * pulse * y2;
+    const glow = ctx.createRadialGradient(pulseX, pulseY, 0, pulseX, pulseY, minSide * .035);
+    glow.addColorStop(0, "rgba(255,255,255,.9)");
+    glow.addColorStop(.28, "rgba(246,255,249,.42)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(pulseX, pulseY, minSide * .035, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawSharedOrbit(w, h, minSide, motion, sequence) {
+    const ctx = this.context;
+    const centerX = w * .5;
+    const centerY = h * .48;
+    const fade = sequence === 3 ? 1 : .48;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(centerX, centerY);
+    ctx.rotate(this.reducedMotion ? -.16 : motion * .055);
+    ctx.lineWidth = Math.max(1, minSide * .002);
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, minSide * (.22 + ring * .045), minSide * (.072 + ring * .018), ring * .34, 0, Math.PI * 2);
+      ctx.strokeStyle = ring % 2 ? "rgba(255,118,202,.28)" : "rgba(131,255,190,.3)";
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = minSide * .022;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawNewWorldDetails(w, h, minSide, motion, sequence) {
+    const ctx = this.context;
+    const reveal = sequence === 4 ? .72 : .38;
+    const time = this.reducedMotion ? 0 : motion;
+    ctx.save();
+    ctx.lineWidth = Math.max(.8, minSide * .0014);
+    for (let index = 0; index < this.phaseOneParticles.length; index++) {
+      const particle = this.phaseOneParticles[index];
+      const x = (particle.x + Math.sin(time * .055 + particle.phase) * .012) * w;
+      const y = (particle.y + Math.cos(time * .043 + particle.phase) * .012) * h;
+      const alpha = reveal * (.3 + .7 * (.5 + .5 * Math.sin(time * .55 + particle.phase)));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = particle.hue ? "rgba(255,140,209,.94)" : "rgba(158,255,202,.94)";
+      ctx.beginPath();
+      ctx.arc(x, y, particle.radius * (this.lowPower ? .8 : 1), 0, Math.PI * 2);
+      ctx.fill();
+      if (index % 6 === 0 && index + 1 < this.phaseOneParticles.length) {
+        const next = this.phaseOneParticles[index + 1];
+        ctx.strokeStyle = particle.hue ? "rgba(255,154,215,.18)" : "rgba(160,255,204,.18)";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(next.x * w, next.y * h);
+        ctx.stroke();
+      }
+    }
+
+    const shards = this.lowPower ? 4 : 7;
+    for (let index = 0; index < shards; index++) {
+      const px = (.15 + seededUnit(index, 9) * .7) * w;
+      const py = (.18 + seededUnit(index, 10) * .64) * h;
+      const size = minSide * (.012 + (index % 3) * .006);
+      const angle = time * (.06 + index * .008) + index;
+      ctx.save();
+      ctx.translate(px + Math.sin(time * .08 + index) * size * 2, py + Math.cos(time * .07 + index) * size * 2);
+      ctx.rotate(angle);
+      ctx.globalAlpha = reveal * .45;
+      ctx.fillStyle = index % 2 ? "rgba(250,142,206,.08)" : "rgba(149,255,195,.08)";
+      ctx.strokeStyle = index % 2 ? "rgba(255,170,219,.52)" : "rgba(158,255,204,.52)";
+      ctx.beginPath();
+      ctx.moveTo(0, -size);
+      ctx.lineTo(size * .72, size * .65);
+      ctx.lineTo(-size * .72, size * .65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   drawEnergyBattle(progress, motion) {

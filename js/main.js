@@ -1,6 +1,7 @@
 import { AmbientField } from "./ambient-field.js";
 import { ExperienceController } from "./experience-controller.js";
 import { runInitialLoading } from "./loading-sequence.js";
+import { PhaseOneDirector } from "./phase-one-director.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
 
@@ -10,6 +11,7 @@ const invitationScreen = document.querySelector("#invitation-screen");
 const letterScreen = document.querySelector("#letter-screen");
 const welcomeScreen = document.querySelector("#world-welcome-screen");
 const originStoryScreen = document.querySelector("#world-origin-screen");
+const phaseOneScreen = document.querySelector("#phase-one-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -25,6 +27,7 @@ const reopenLetterButton = document.querySelector("#reopen-letter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
+const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({
   root,
@@ -32,6 +35,7 @@ const controller = new ExperienceController({
   letterScreen,
   welcomeScreen,
   originStoryScreen,
+  phaseOneScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -45,6 +49,8 @@ const controller = new ExperienceController({
   onEnvironmentStart: () => ambience.setIntensity(0),
   onExperienceStart: () => ambience.startLavaField(),
   onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
+  onWorldEntryStart: () => ambience.startPhaseOneAudio(),
+  onPhaseOneStart: () => { void phaseOne.start(); },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;
@@ -57,7 +63,10 @@ continueButton.addEventListener("click", () => {
   if (controller.state === "letter") void controller.continueWelcome();
   else if (controller.state === "free-letter") void controller.closeFreeLetter();
 });
-startButton.addEventListener("click", () => { void controller.beginWorld(); });
+startButton.addEventListener("click", async () => {
+  const descended = await controller.beginWorld();
+  if (descended) void controller.beginPhaseOne();
+});
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 const entryRoute = progressStore.getEntryRoute();
