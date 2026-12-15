@@ -225,9 +225,17 @@ body {
 .experience[data-state="phase-one-transition"] .phase-one-content,
 .experience[data-state="phase-one"] .phase-one-content { transform: translate3d(-50%, max(4svh, env(safe-area-inset-top)), 0) scale(1); }
 
+.phase-one-content[data-expanded="true"] {
+  max-height: calc(100svh - max(4svh, env(safe-area-inset-top)) - max(4svh, env(safe-area-inset-bottom)) - 16px);
+  overflow: visible;
+}
+
 .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(100svh - max(8svh, env(safe-area-inset-bottom)) - 100%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
+.experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-expanded="true"] {
+  max-height: calc(100svh - max(4svh, env(safe-area-inset-top)) - max(8svh, env(safe-area-inset-bottom)) - 16px);
+}
 
 .phase-one-chapter {
   margin: 0 0 14px;
