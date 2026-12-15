@@ -70,6 +70,11 @@ export class CosmicSequenceAudio {
     }
   }
 
+  prepare() {
+    if (!this.context) this.start({ resume: false });
+    return Boolean(this.context && !this.audioFailed);
+  }
+
   makeImpulse(seconds) {
     const context = this.context;
     const length = Math.max(1, Math.floor(context.sampleRate * seconds));

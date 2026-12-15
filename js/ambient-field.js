@@ -262,6 +262,8 @@ export class AmbientField {
 
   playUiPop() { this.runAudio("playUiPop"); }
 
+  prepareAudio() { return this.sequenceAudio.prepare(); }
+
   getIntensity(timestamp) {
     const animation = this.intensityAnimation;
     if (!animation) return this.intensity;

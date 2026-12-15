@@ -30,10 +30,14 @@ const reopenLetterButton = document.querySelector("#reopen-letter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
+let musicEligible = false;
+let musicStarted = false;
+let musicStarting = false;
 document.addEventListener("click", event => {
   const target = event.target instanceof Element ? event.target : null;
   const button = target?.closest("button");
   if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+  if (musicEligible) startUniverseMusic();
   ambience.playUiPop();
 }, true);
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwoTest() });
@@ -80,13 +84,16 @@ originContinue.addEventListener("click", () => { void controller.beginPhaseOne()
 reopenLetterButton.addEventListener("click", () => { void controller.openLetterFromIndex(); });
 
 const entryRoute = progressStore.getEntryRoute();
-let musicStarted = false;
-const startUniverseMusic = () => {
-  if (musicStarted) return;
+function startUniverseMusic() {
+  if (!musicEligible || musicStarted || musicStarting) return;
+  musicStarting = true;
   universeMusic.volume = 0;
-  const attempt = universeMusic.play();
-  attempt?.then(() => {
+  let attempt;
+  try { attempt = universeMusic.play(); }
+  catch { musicStarting = false; return; }
+  Promise.resolve(attempt).then(() => {
     musicStarted = true;
+    musicStarting = false;
     const startedAt = performance.now();
     const fade = now => {
       const progress = Math.min(1, (now - startedAt) / 5000);
@@ -94,9 +101,13 @@ const startUniverseMusic = () => {
       if (progress < 1) requestAnimationFrame(fade);
     };
     requestAnimationFrame(fade);
-  }).catch(() => {});
+  }).catch(() => { musicStarting = false; });
+}
+controller.onWelcomeReached = () => {
+  musicEligible = true;
+  ambience.prepareAudio();
+  startUniverseMusic();
 };
-controller.onWelcomeReached = startUniverseMusic;
 if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
