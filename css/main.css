@@ -231,7 +231,7 @@ body {
 }
 
 .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
-.experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(100svh - max(8svh, env(safe-area-inset-bottom)) - 100%), 0) scale(1); }
+.experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-expanded="true"] {
   max-height: calc(100svh - max(4svh, env(safe-area-inset-top)) - max(8svh, env(safe-area-inset-bottom)) - 16px);
@@ -759,7 +759,7 @@ body {
   .loading-content { width: min(320px, 100%); }
   .phase-one-content { top: 0; left: 50%; width: min(660px, calc(100vw - 32px)); max-height: min(46svh, 420px); padding: 16px 18px; transform: translate3d(-50%, calc(max(4svh, env(safe-area-inset-top)) + 12px), 0) scale(.99); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
-  .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(100svh - max(8svh, env(safe-area-inset-bottom)) - 100%), 0) scale(1); }
+  .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .loading-label { margin-bottom: 19px; }
   .letter-layout { width: min(620px, 100%); }
@@ -851,7 +851,6 @@ body {
 .memory-player-button:disabled { opacity: .58; cursor: not-allowed; }
 .memory-player-play-icon { font-size: 11px; }
 .memory-player-progress { height: 3px; margin-top: 13px; overflow: hidden; border-radius: 3px; background: rgba(255,255,255,.18); }
-.memory-player-progress-fill { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left center; background: linear-gradient(90deg,#91ccff,#f8b5dc); box-shadow: 0 0 10px rgba(180,217,255,.7); }
 .memory-player-times { display: flex; justify-content: space-between; margin-top: 5px; color: rgba(255,255,255,.49); font-size: 9px; font-variant-numeric: tabular-nums; }
 .memory-player-status { min-height: 2em; margin: 8px 0 0; color: rgba(255,255,255,.57); font-size: 9px; line-height: 1.4; }
 @keyframes memory-orbit { to { transform: rotate(360deg); } }
@@ -868,6 +867,35 @@ body {
   from { transform: translateX(-6%); }
   to { transform: translateX(6%); }
 }
+
+/* F2 controls and announcement layout adjustments. */
+.phase-two-announcement {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(760px, calc(100vw - 42px));
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: translate3d(-50%,-47%,0) scale(.985);
+}
+.experience[data-state="phase-two"] .phase-two-announcement { transform: translate3d(-50%,-50%,0) scale(1); }
+.phase-two-announcement.is-leaving { transform: translate3d(-50%,-54%,0) scale(.975) !important; }
+.phase-two-announcement.is-entering { transform: translate3d(-50%,-45%,0) scale(.975) !important; }
+.memory-player-cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.memory-player-progress { display: block; width: 100%; height: 18px; margin: 8px 0 0; overflow: visible; border-radius: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; touch-action: pan-x; }
+.memory-player-progress::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(90deg,#91ccff,#f8b5dc); box-shadow: 0 0 10px rgba(180,217,255,.7); }
+.memory-player-progress::-moz-range-track { height: 3px; border-radius: 3px; background: linear-gradient(90deg,#91ccff,#f8b5dc); box-shadow: 0 0 10px rgba(180,217,255,.7); }
+.memory-player-progress::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4.5px; appearance: none; -webkit-appearance: none; border: 1px solid rgba(255,255,255,.9); border-radius: 50%; background: #e9f4ff; box-shadow: 0 0 12px rgba(188,220,255,.85); }
+.memory-player-progress::-moz-range-thumb { width: 10px; height: 10px; border: 1px solid rgba(255,255,255,.9); border-radius: 50%; background: #e9f4ff; box-shadow: 0 0 12px rgba(188,220,255,.85); }
+.memory-player-loop { min-height: 28px; margin-top: 6px; padding: 0 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(255,255,255,.045); color: rgba(255,255,255,.6); font: inherit; font-size: 9px; cursor: pointer; }
+.memory-player-loop.is-active { border-color: rgba(171,224,255,.45); background: rgba(154,203,255,.12); color: rgba(224,242,255,.92); }
+@media (max-width: 700px) { .phase-two-announcement { width: calc(100vw - 32px); padding: 0; } }
 
 /* Fase 2: recuerdos integrados sobre el canvas persistente del universo. */
 .phase-two-screen {
