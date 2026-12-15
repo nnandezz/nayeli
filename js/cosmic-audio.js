@@ -28,6 +28,7 @@ export class CosmicSequenceAudio {
     this.phaseOnePulseVoices = null;
     this.uiPopVoice = null;
     this.lastUiPopTime = -1;
+    this.uiPopPending = false;
   }
 
   start({ resume = true } = {}) {
@@ -421,14 +422,12 @@ export class CosmicSequenceAudio {
 
   playUiPop() {
     // Create the shared graph from the button's trusted click, then keep the
-    // resume request and the pop scheduling inside that same user gesture.
+    // resume request inside that gesture and schedule once the context runs.
     if (!this.context) this.start({ resume: false });
     const context = this.context;
     if (!context || this.audioFailed || context.state === "closed") return;
-    try {
-      if (context.state !== "running") {
-        this.resumePromise = context.resume().catch(() => this.disable());
-      }
+    const schedulePop = () => {
+      if (context !== this.context || this.audioFailed || context.state !== "running") return;
       const now = this.audioTime();
       if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
       this.lastUiPopTime = now;
@@ -441,7 +440,23 @@ export class CosmicSequenceAudio {
       level.gain.setValueAtTime(.0001, now);
       level.gain.exponentialRampToValueAtTime(.24, now + .01);
       level.gain.exponentialRampToValueAtTime(.0001, now + .12);
-    } catch { this.disable(); }
+    };
+
+    if (context.state === "running") {
+      try { schedulePop(); } catch { this.disable(); }
+      return;
+    }
+    if (this.uiPopPending) return;
+    this.uiPopPending = true;
+    try {
+      this.resumePromise = context.resume()
+        .then(schedulePop)
+        .catch(() => this.disable())
+        .finally(() => { this.uiPopPending = false; });
+    } catch {
+      this.uiPopPending = false;
+      this.disable();
+    }
   }
 
   destroy() {

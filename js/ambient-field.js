@@ -222,6 +222,8 @@ export class AmbientField {
     if (!next || next === this.phaseOneSequence) return;
     this.phaseOneSequence = next;
     this.phaseSequenceStart = performance.now();
+    const audioPhase = { fusion: "fusion", "zero-point": "zero-point", "origin-explosion": "explosion", "world-reveal": "universe" }[next];
+    if (audioPhase) this.runAudio("enterPhase", audioPhase);
     if (next === "world-reveal") this.setLavaPalette("green-pink", 0);
     if (next === "phase-two-blue") this.setLavaPalette("blue", this.reducedMotion ? 0 : 2600);
     if (this.reducedMotion) this.paint(performance.now());
@@ -418,7 +420,7 @@ export class AmbientField {
     }
 
     if (this.renderMode === "lava") {
-      this.runAudio("enterPhase", "universe");
+      if (!this.phaseOneSequence) this.runAudio("enterPhase", "universe");
       ctx.globalCompositeOperation = "source-over";
       const palette = this.getLavaPalette(timestamp);
       const base = palette[8];
@@ -708,32 +710,16 @@ export class AmbientField {
     };
 
     if (scene === "origin-explosion") {
-      const blast = ease(elapsed / (this.reducedMotion ? 650 : 2550));
-      const { x: cx, y: cy } = souls.center;
-      if (blast < .28) {
-        const coreRadius = minSide * (.15 + blast * .13);
-        this.drawSoulMass(cx - minSide * .018, cy, coreRadius, t, pink, 0, 1);
-        this.drawSoulMass(cx + minSide * .018, cy, coreRadius, t, green, 1, 1);
-      }
-      ctx.globalCompositeOperation = "screen";
-      const glowRadius = minSide * (.04 + blast * 1.4);
-      const flash = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowRadius);
-      flash.addColorStop(0, `rgba(255,255,255,${.98 - blast * .32})`);
-      flash.addColorStop(.12, `rgba(255,110,197,${.9 * (1 - blast * .45)})`);
-      flash.addColorStop(.36, `rgba(61,255,166,${.68 * (1 - blast * .3)})`);
-      flash.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = flash;
-      ctx.fillRect(0, 0, w, h);
-      for (let wave = 0; wave < 4; wave++) {
-        const p = Math.max(0, Math.min(1, blast * 1.45 - wave * .2));
-        if (!p) continue;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, minSide * 1.35 * p, minSide * 1.35 * p * h / w, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = wave % 2 ? `rgba(255,90,189,${.48 * (1 - p)})` : `rgba(76,255,171,${.5 * (1 - p)})`;
-        ctx.lineWidth = minSide * (.02 * (1 - p) + .002);
-        ctx.shadowBlur = minSide * .045;
-        ctx.stroke();
-      }
+      const duration = this.reducedMotion ? 750 : 1400;
+      const blast = Math.min(1, elapsed / duration);
+      this.runAudio("updateExplosion", blast);
+      this.drawZeroPointExplosion(blast, t, souls.center.x, souls.center.y);
+      return;
+    }
+    if (scene === "zero-point") {
+      const formation = .72 + .28 * Math.min(1, elapsed / (this.reducedMotion ? 450 : 3000));
+      this.runAudio("updateZeroPoint", formation, t);
+      this.drawZeroPoint(formation, t, souls.center.x, souls.center.y);
       return;
     }
     if (scene === "world-reveal") {
@@ -756,17 +742,6 @@ export class AmbientField {
     }
     if (showPink) this.drawSoulMass(souls.pink.x, souls.pink.y, Math.max(1, souls.pink.radius), t, pink, 0, souls.pink.opacity);
     if (showGreen) this.drawSoulMass(souls.green.x, souls.green.y, Math.max(1, souls.green.radius), t, green, 1, souls.green.opacity);
-    if (scene === "zero-point") {
-      const rings = 3;
-      for (let i = 0; i < rings; i++) {
-        const wave = ((t * .12 + i / rings) % 1);
-        ctx.beginPath();
-        ctx.arc(souls.center.x, souls.center.y, souls.center.radius * (1.25 + wave * 2.5), 0, Math.PI * 2);
-        ctx.strokeStyle = i % 2 ? `rgba(255,105,194,${.38 * (1 - wave)})` : `rgba(74,255,165,${.4 * (1 - wave)})`;
-        ctx.lineWidth = minSide * .004;
-        ctx.stroke();
-      }
-    }
   }
 
   drawSoulMass(x, y, radius, motion, color, identity, opacity) {
@@ -1532,7 +1507,7 @@ export class AmbientField {
     ctx.restore();
   }
 
-  drawZeroPoint(progress, motion) {
+  drawZeroPoint(progress, motion, originX = this.width * .5, originY = this.height * .5) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
@@ -1540,8 +1515,8 @@ export class AmbientField {
     const p = clamp(progress);
     const pulse = .5 + .5 * Math.sin(motion * (5 + p * 13));
     const radius = minSide * (.093 + .077 * smoothStep(p) + pulse * (.006 + p * .022));
-    const x = w * .5;
-    const y = h * .5;
+    const x = originX;
+    const y = originY;
 
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "rgba(0,0,0,.19)";
@@ -1602,15 +1577,15 @@ export class AmbientField {
     ctx.shadowBlur = 0;
   }
 
-  drawZeroPointExplosion(progress, motion) {
+  drawZeroPointExplosion(progress, motion, originX = this.width * .5, originY = this.height * .5) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
     const maxSide = Math.max(w, h);
     const p = clamp(progress);
-    const x = w * .5;
-    const y = h * .5;
+    const x = originX;
+    const y = originY;
     if (p >= .94) {
       ctx.globalCompositeOperation = "source-over";
       ctx.shadowBlur = 0;
