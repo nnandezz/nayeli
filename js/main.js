@@ -12,6 +12,7 @@ const letterScreen = document.querySelector("#letter-screen");
 const welcomeScreen = document.querySelector("#world-welcome-screen");
 const originStoryScreen = document.querySelector("#world-origin-screen");
 const phaseOneScreen = document.querySelector("#phase-one-screen");
+const phaseTwoTestScreen = document.querySelector("#phase-two-test-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -35,7 +36,7 @@ document.addEventListener("click", event => {
   if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
   ambience.playUiPop();
 }, true);
-const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience });
+const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwoTest() });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({
   root,
@@ -44,6 +45,7 @@ const controller = new ExperienceController({
   welcomeScreen,
   originStoryScreen,
   phaseOneScreen,
+  phaseTwoTestScreen,
   experienceStage,
   freeIndex,
   phaseIndex,

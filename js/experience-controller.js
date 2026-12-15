@@ -1,10 +1,12 @@
 import { FULL_TRANSITION_DURATION_MS } from "./ambient-field.js";
+import { PHASE_TWO_TEST } from "./phase-registry.js";
 
 const ALLOWED_TRANSITIONS = {
   boot: ["invitation-transition", "guided-start-transition", "free-home-transition"],
   invitation: ["letter-transition"],
   letter: ["welcome-guided-transition"],
   "origin-story": ["phase-one-transition"],
+  "phase-one": ["phase-two-transition"],
   guided: ["guided-phase-transition", "free-home-transition"],
   "world-welcome": ["world-descent-transition"],
   "free-home": ["free-letter-transition", "free-phase-transition"],
@@ -19,6 +21,7 @@ const SETTLED_STATE = {
   "guided-start-transition": "world-welcome",
   "world-descent-transition": "origin-story",
   "phase-one-transition": "phase-one",
+  "phase-two-transition": "phase-two-test",
   "guided-phase-transition": "guided",
   "free-home-transition": "free-home",
   "free-phase-transition": "free-phase",
@@ -38,6 +41,8 @@ const VISIBLE = {
   "origin-story": ["originStory"],
   "phase-one-transition": ["originStory", "phaseOne"],
   "phase-one": ["phaseOne"],
+  "phase-two-transition": ["phaseOne", "phaseTwo"],
+  "phase-two-test": ["phaseTwo"],
   guided: ["stage"],
   "guided-phase-transition": ["stage"],
   "free-home-transition": ["stage", "index"],
@@ -52,9 +57,9 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, phaseTwoTestScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
-    this.screens = { invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, phaseOne: phaseOneScreen, stage: experienceStage, index: freeIndex };
+    this.screens = { invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, phaseOne: phaseOneScreen, phaseTwo: phaseTwoTestScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
     this.freeIndex = freeIndex;
     this.phaseIndex = phaseIndex;
@@ -108,6 +113,7 @@ export class ExperienceController {
         : this.state === "world-welcome" ? "welcome"
         : this.state === "origin-story" ? "originStory"
         : this.state === "phase-one" ? "phaseOne"
+        : this.state === "phase-two-test" ? "phaseTwo"
         : this.state === "free-home" || this.state === "free-phase" ? "index" : null;
 
     for (const [name, screen] of Object.entries(this.screens)) {
@@ -157,6 +163,7 @@ export class ExperienceController {
     if (this.state === "world-welcome") this.welcomeActionButton.focus({ preventScroll: true });
     if (this.state === "origin-story") this.screens.originStory.focus({ preventScroll: true });
     if (this.state === "phase-one") this.screens.phaseOne.focus({ preventScroll: true });
+    if (this.state === "phase-two-test") this.screens.phaseTwo.focus({ preventScroll: true });
     after?.();
     return true;
   }
@@ -211,6 +218,16 @@ export class ExperienceController {
     return this.transition("origin-story", "phase-one-transition", "phase-one", {
       duration: this.duration,
       before: () => { this.onPhaseOneStart?.(); },
+    });
+  }
+
+  beginPhaseTwoTest() {
+    if (this.busy || this.state !== "phase-one") return Promise.resolve(false);
+    this.currentPhaseId = PHASE_TWO_TEST.id;
+    this.root.dataset.phase = PHASE_TWO_TEST.id;
+    return this.transition("phase-one", "phase-two-transition", "phase-two-test", {
+      duration: this.duration * 2,
+      before: () => this.onPhaseChange?.(PHASE_TWO_TEST, "guided-test"),
     });
   }
 

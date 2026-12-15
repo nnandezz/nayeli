@@ -15,6 +15,16 @@ const FIGHT_PATHS = [
   [[.58, .48, .55], [.83, .8, .25], [.3, .92, .78], [.08, .46, .32], [.36, .23, .84], [.58, .51, .52], [.97, .1, .76], [.82, .82, .22], [.48, .61, .8], [.38, .71, .55], [.08, .1, .24], [.87, .575, .5]],
 ];
 const BATTLE_COLORS = [[255, 42, 157], [35, 255, 131]];
+const LAVA_GREEN_PINK = [
+  [18, 211, 116], [244, 61, 151], [45, 237, 151], [255, 104, 183],
+  [95, 235, 133], [199, 61, 171], [32, 170, 144], [241, 130, 164],
+  [8, 98, 58], [91, 34, 88], [11, 105, 66], [105, 220, 150], [215, 75, 165],
+];
+const LAVA_BLUE = [
+  [15, 54, 206], [28, 155, 255], [39, 93, 231], [31, 207, 255],
+  [69, 129, 255], [12, 118, 212], [17, 74, 180], [75, 224, 255],
+  [3, 12, 62], [8, 40, 121], [4, 17, 79], [58, 158, 255], [85, 226, 255],
+];
 const LIGHTNING_GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
@@ -50,6 +60,9 @@ export class AmbientField {
     this.sequenceAudio = new CosmicSequenceAudio();
     this.lowPower = Boolean(navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4));
     this.phaseOneSequence = 0;
+    this.phaseSequenceStart = 0;
+    this.paletteTransition = null;
+    this.paletteMode = "green-pink";
     this.phaseOneParticles = Array.from({ length: this.lowPower ? 28 : 54 }, (_, index) => ({
       x: seededUnit(index, 1),
       y: seededUnit(index, 2),
@@ -203,11 +216,46 @@ export class AmbientField {
   }
 
   setPhaseOneSequence(sequence) {
-    const next = Math.max(0, Math.min(5, Math.round(Number(sequence) || 0)));
+    const next = String(sequence || "");
     if (!next || next === this.phaseOneSequence) return;
     this.phaseOneSequence = next;
+    this.phaseSequenceStart = performance.now();
+    if (next === "world-reveal") this.setLavaPalette("green-pink", 0);
+    if (next === "phase-two-blue") this.setLavaPalette("blue", this.reducedMotion ? 0 : 2600);
     if (this.reducedMotion) this.paint(performance.now());
     else this.start();
+  }
+
+  getLavaPalette(timestamp) {
+    const transition = this.paletteTransition;
+    if (!transition) return this.paletteMode === "blue" ? LAVA_BLUE : LAVA_GREEN_PINK;
+    const progress = Math.min(1, Math.max(0, (timestamp - transition.start) / transition.duration));
+    const eased = progress * progress * (3 - 2 * progress);
+    const palette = transition.from.map((color, index) => color.map((channel, component) =>
+      Math.round(channel + (transition.to[index][component] - channel) * eased)));
+    if (progress === 1) {
+      this.paletteMode = transition.target;
+      this.paletteTransition = null;
+      return this.paletteMode === "blue" ? LAVA_BLUE : LAVA_GREEN_PINK;
+    }
+    return palette;
+  }
+
+  setLavaPalette(target, duration) {
+    const now = performance.now();
+    const current = this.getLavaPalette(now).map(color => [...color]);
+    this.paletteMode = target === "blue" ? "blue" : "green-pink";
+    if (!duration) {
+      this.paletteTransition = null;
+      return;
+    }
+    this.paletteTransition = {
+      from: current,
+      to: (target === "blue" ? LAVA_BLUE : LAVA_GREEN_PINK).map(color => [...color]),
+      target: this.paletteMode,
+      start: now,
+      duration,
+    };
   }
 
   playUiPop() { this.runAudio("playUiPop"); }
@@ -368,10 +416,12 @@ export class AmbientField {
     if (this.renderMode === "lava") {
       this.runAudio("enterPhase", "universe");
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#04120d";
+      const palette = this.getLavaPalette(timestamp);
+      const base = palette[8];
+      ctx.fillStyle = `rgb(${base.join(",")})`;
       ctx.fillRect(0, 0, w, h);
-      this.drawLava(timestamp / 1000);
-      if (this.phaseOneSequence) this.drawPhaseOne(timestamp / 1000);
+      this.drawLava(timestamp / 1000, 1, palette);
+      if (this.phaseOneSequence) this.drawPhaseOne(timestamp / 1000, timestamp);
       return;
     }
 
@@ -453,21 +503,19 @@ export class AmbientField {
     ctx.fillRect(0, 0, w, h);
   }
 
-  drawLava(motion, strength = 1) {
+  drawLava(motion, strength = 1, palette = null) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
-    const colors = [
-      [18, 211, 116], [244, 61, 151], [45, 237, 151],
-      [255, 104, 183], [95, 235, 133], [199, 61, 171],
-      [32, 170, 144], [241, 130, 164],
-    ];
+    palette ||= this.getLavaPalette(performance.now());
+    const colors = palette.slice(0, 8);
     ctx.globalCompositeOperation = "source-over";
     const bed = ctx.createLinearGradient(0, h, w, 0);
-    bed.addColorStop(0, `rgba(8,98,58,${strength})`);
-    bed.addColorStop(.48, `rgba(91,34,88,${strength})`);
-    bed.addColorStop(1, `rgba(11,105,66,${strength})`);
+    const [bedA, bedMix, bedB] = palette.slice(8, 11);
+    bed.addColorStop(0, `rgba(${bedA.join(",")},${strength})`);
+    bed.addColorStop(.48, `rgba(${bedMix.join(",")},${strength})`);
+    bed.addColorStop(1, `rgba(${bedB.join(",")},${strength})`);
     ctx.fillStyle = bed;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = "screen";
@@ -492,71 +540,159 @@ export class AmbientField {
       ctx.restore();
     }
     const center = ctx.createRadialGradient(w * .5, h * .5, 0, w * .5, h * .5, minSide * .8);
-    center.addColorStop(0, `rgba(105,220,150,${.13 * strength})`);
-    center.addColorStop(.42, `rgba(215,75,165,${.12 * strength})`);
+    center.addColorStop(0, `rgba(${palette[11].join(",")},${.13 * strength})`);
+    center.addColorStop(.42, `rgba(${palette[12].join(",")},${.12 * strength})`);
     center.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = center;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = "source-over";
   }
 
-  drawPhaseOne(motion) {
+  drawPhaseOne(motion, timestamp) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
-    const sequence = this.phaseOneSequence;
+    const scene = this.phaseOneSequence;
     const t = this.reducedMotion ? 0 : motion;
+    const elapsed = this.reducedMotion ? 10_000 : Math.max(0, timestamp - this.phaseSequenceStart);
+    const ease = value => { const p = Math.min(1, Math.max(0, value)); return p * p * (3 - 2 * p); };
     const pink = [255, 82, 184];
     const green = [74, 255, 165];
-    let pinkX;
-    let pinkY;
-    let greenX;
-    let greenY;
-    let radius;
+    const isVoid = ["void", "void-soul-one", "void-soul-two", "approach", "fusion", "zero-point", "origin-explosion"].includes(scene);
 
-    if (sequence === 1) {
-      pinkX = w * (.29 + Math.sin(t * .29) * .028);
-      pinkY = h * (.59 + Math.sin(t * .43) * .036);
-      greenX = w * (.71 + Math.sin(t * .23 + 1.8) * .03);
-      greenY = h * (.58 + Math.cos(t * .37 + .7) * .04);
-      radius = minSide * .132;
-    } else if (sequence === 2) {
-      pinkX = w * (.27 + Math.sin(t * .24) * .035);
-      pinkY = h * (.56 + Math.sin(t * .35) * .045);
-      greenX = w * (.73 + Math.sin(t * .24 + 1.2) * .035);
-      greenY = h * (.56 + Math.cos(t * .34 + .8) * .045);
-      radius = minSide * .105;
-    } else if (sequence === 3) {
-      const orbit = t * .24;
-      pinkX = w * (.5 + Math.cos(orbit) * .18);
-      pinkY = h * (.47 + Math.sin(orbit) * .16);
-      greenX = w * (.5 + Math.cos(orbit + Math.PI) * .18);
-      greenY = h * (.47 + Math.sin(orbit + Math.PI) * .16);
-      radius = minSide * .087;
-    } else if (sequence === 4) {
-      pinkX = w * (.32 + Math.sin(t * .12) * .035);
-      pinkY = h * (.46 + Math.cos(t * .13) * .03);
-      greenX = w * (.49 + Math.sin(t * .11 + 1.2) * .035);
-      greenY = h * (.53 + Math.cos(t * .12 + .8) * .035);
-      radius = minSide * .057;
-    } else {
-      pinkX = w * (.455 + Math.sin(t * .14) * .035);
-      pinkY = h * (.44 + Math.sin(t * .16) * .028);
-      greenX = w * (.56 + Math.sin(t * .14 + 2.2) * .035);
-      greenY = h * (.44 + Math.cos(t * .16 + .6) * .03);
-      radius = minSide * .09;
+    if (scene === "void") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = `rgba(0,0,0,${ease(elapsed / (this.reducedMotion ? 450 : 2100))})`;
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    if (isVoid) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < (this.lowPower ? 22 : 42); i++) {
+        const x = seededUnit(i, 17) * w;
+        const y = seededUnit(i, 29) * h;
+        const glow = .18 + .16 * Math.sin(t * .4 + i * 2.7);
+        ctx.fillStyle = `rgba(220,235,255,${glow})`;
+        ctx.beginPath();
+        ctx.arc(x, y, .7 + seededUnit(i, 31) * 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    ctx.save();
+    let pinkX = w * (.32 + Math.sin(t * .24) * .025);
+    let pinkY = h * (.53 + Math.sin(t * .31) * .035);
+    let greenX = w * (.68 + Math.sin(t * .21 + 1.8) * .025);
+    let greenY = h * (.51 + Math.cos(t * .28 + .7) * .035);
+    let radius = minSide * .115;
+    let showPink = true;
+    let showGreen = true;
+    let opacityPink = 1;
+    let opacityGreen = 1;
+
+    if (scene === "first-soul") showGreen = false;
+    if (scene === "second-soul") { pinkX = w * .34; greenX = w * .66; }
+    if (scene === "encounter" || scene === "union") {
+      const orbit = t * .22;
+      pinkX = w * (.5 + Math.cos(orbit) * .21);
+      pinkY = h * (.49 + Math.sin(orbit) * .16);
+      greenX = w * (.5 + Math.cos(orbit + Math.PI) * .21);
+      greenY = h * (.49 + Math.sin(orbit + Math.PI) * .16);
+      radius = minSide * (scene === "encounter" ? .096 : .104);
+    }
+    if (scene === "void-soul-one") {
+      showGreen = false;
+      radius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
+    }
+    if (scene === "void-soul-two") {
+      radius *= ease(elapsed / (this.reducedMotion ? 450 : 1700));
+      opacityGreen = ease((elapsed - 350) / (this.reducedMotion ? 250 : 1250));
+    }
+    if (scene === "approach") {
+      const approach = ease(elapsed / (this.reducedMotion ? 450 : 1900));
+      pinkX = w * (.3 + .2 * approach);
+      greenX = w * (.7 - .2 * approach);
+      pinkY = h * (.5 + Math.sin(t * .7) * .025);
+      greenY = h * (.5 - Math.sin(t * .7) * .025);
+      radius = minSide * (.105 + .025 * approach);
+    }
+    if (scene === "fusion") {
+      const fuse = ease(elapsed / (this.reducedMotion ? 450 : 1600));
+      const separation = minSide * (.105 * (1 - fuse));
+      pinkX = w * .5 - separation;
+      greenX = w * .5 + separation;
+      pinkY = greenY = h * .5;
+      radius = minSide * (.12 + .045 * fuse);
+    }
+    if (scene === "zero-point") {
+      const pulse = this.reducedMotion ? 0 : Math.sin(t * 4.5) * .01;
+      pinkX = w * .5 - minSide * .025;
+      greenX = w * .5 + minSide * .025;
+      pinkY = greenY = h * .5;
+      radius = minSide * (.17 + pulse);
+    }
+    if (scene === "origin-explosion") {
+      const blast = ease(elapsed / (this.reducedMotion ? 650 : 2550));
+      const cx = w * .5;
+      const cy = h * .5;
+      if (blast < .28) {
+        const coreRadius = minSide * (.15 + blast * .13);
+        this.drawSoulMass(cx - minSide * .018, cy, coreRadius, t, pink, 0, 1);
+        this.drawSoulMass(cx + minSide * .018, cy, coreRadius, t, green, 1, 1);
+      }
+      ctx.globalCompositeOperation = "screen";
+      const glowRadius = minSide * (.04 + blast * 1.4);
+      const flash = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowRadius);
+      flash.addColorStop(0, `rgba(255,255,255,${.98 - blast * .32})`);
+      flash.addColorStop(.12, `rgba(255,110,197,${.9 * (1 - blast * .45)})`);
+      flash.addColorStop(.36, `rgba(61,255,166,${.68 * (1 - blast * .3)})`);
+      flash.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = flash;
+      ctx.fillRect(0, 0, w, h);
+      for (let wave = 0; wave < 4; wave++) {
+        const p = Math.max(0, Math.min(1, blast * 1.45 - wave * .2));
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, minSide * 1.35 * p, minSide * 1.35 * p * h / w, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = wave % 2 ? `rgba(255,90,189,${.48 * (1 - p)})` : `rgba(76,255,171,${.5 * (1 - p)})`;
+        ctx.lineWidth = minSide * (.02 * (1 - p) + .002);
+        ctx.shadowBlur = minSide * .045;
+        ctx.stroke();
+      }
+      return;
+    }
+    if (scene === "world-reveal") {
+      ctx.globalCompositeOperation = "source-over";
+      const fade = 1 - ease(elapsed / (this.reducedMotion ? 450 : 2200));
+      if (fade > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${fade})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+      return;
+    }
+
+    if (scene === "phase-two-blue") return;
     ctx.globalCompositeOperation = "lighter";
-    if (sequence >= 2 && sequence <= 3) this.drawSoulBridge(pinkX, pinkY, greenX, greenY, minSide, t, sequence);
-    if (sequence >= 3) this.drawSharedOrbit(w, h, minSide, t, sequence);
-    if (sequence >= 4) this.drawNewWorldDetails(w, h, minSide, t, sequence);
-    const energyOpacity = sequence >= 4 ? .88 : 1;
-    this.drawSoulMass(pinkX, pinkY, radius, t, pink, 0, energyOpacity);
-    this.drawSoulMass(greenX, greenY, radius, t, green, 1, energyOpacity);
-    ctx.restore();
+    if (scene === "encounter" || scene === "union" || scene === "approach" || scene === "fusion") {
+      this.drawSoulBridge(pinkX, pinkY, greenX, greenY, minSide, t, 3);
+      if (scene === "union" || scene === "fusion") this.drawSharedOrbit(w, h, minSide, t, 3);
+    }
+    if (showPink) this.drawSoulMass(pinkX, pinkY, Math.max(1, radius), t, pink, 0, opacityPink);
+    if (showGreen) this.drawSoulMass(greenX, greenY, Math.max(1, radius), t, green, 1, opacityGreen);
+    if (scene === "zero-point") {
+      const rings = 3;
+      for (let i = 0; i < rings; i++) {
+        const wave = ((t * .12 + i / rings) % 1);
+        ctx.beginPath();
+        ctx.arc(w * .5, h * .5, radius * (1.25 + wave * 2.5), 0, Math.PI * 2);
+        ctx.strokeStyle = i % 2 ? `rgba(255,105,194,${.38 * (1 - wave)})` : `rgba(74,255,165,${.4 * (1 - wave)})`;
+        ctx.lineWidth = minSide * .004;
+        ctx.stroke();
+      }
+    }
   }
 
   drawSoulMass(x, y, radius, motion, color, identity, opacity) {
