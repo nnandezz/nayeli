@@ -75,8 +75,18 @@ const entryRoute = progressStore.getEntryRoute();
 let musicStarted = false;
 const startUniverseMusic = () => {
   if (musicStarted) return;
+  universeMusic.volume = 0;
   const attempt = universeMusic.play();
-  attempt?.then(() => { musicStarted = true; }).catch(() => {});
+  attempt?.then(() => {
+    musicStarted = true;
+    const startedAt = performance.now();
+    const fade = now => {
+      const progress = Math.min(1, (now - startedAt) / 4500);
+      universeMusic.volume = .7 * progress;
+      if (progress < 1) requestAnimationFrame(fade);
+    };
+    requestAnimationFrame(fade);
+  }).catch(() => {});
 };
 controller.onWelcomeReached = startUniverseMusic;
 if (entryRoute !== "welcome") {

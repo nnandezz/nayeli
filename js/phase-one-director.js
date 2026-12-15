@@ -50,6 +50,7 @@ export class PhaseOneDirector {
     this.title = screen.querySelector("#phase-one-chapter");
     this.caption = screen.querySelector("#phase-one-caption");
     this.button = screen.querySelector("#phase-continue");
+    this.instruction = screen.querySelector(".phase-instruction");
     this.started = false;
     this.completed = false;
     this.chapterIndex = 0;
@@ -85,6 +86,7 @@ export class PhaseOneDirector {
       this.passageIndex = 0;
     }
     this.showCurrent();
+    if (this.chapterIndex !== 0 || this.passageIndex !== 0) this.instruction.hidden = true;
     this.caption.classList.remove("is-leaving");
     await wait(650);
     this.button.disabled = false;
