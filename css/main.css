@@ -185,6 +185,9 @@ body {
 .experience[data-state="phase-two-transition"] .phase-two-screen,
 .experience[data-state="phase-two"] .phase-two-screen { visibility: visible; }
 .experience[data-state="phase-two"] .phase-two-screen { opacity: 1; }
+.experience[data-state="origin-story"] .world-origin-screen,
+.experience[data-state="phase-one"] .phase-one-screen,
+.experience[data-state="phase-two"] .phase-two-screen { pointer-events: auto; }
 
 .phase-one-content {
   position: absolute;
@@ -232,6 +235,7 @@ body {
 
 .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
+.experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-passage="27"] { min-height: clamp(220px, 30svh, 260px); justify-content: center; }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
 .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-expanded="true"] {
   max-height: calc(100svh - max(4svh, env(safe-area-inset-top)) - max(8svh, env(safe-area-inset-bottom)) - 16px);
@@ -760,6 +764,7 @@ body {
   .phase-one-content { top: 0; left: 50%; width: min(660px, calc(100vw - 32px)); max-height: min(46svh, 420px); padding: 16px 18px; transform: translate3d(-50%, calc(max(4svh, env(safe-area-inset-top)) + 12px), 0) scale(.99); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="void"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
+  .experience[data-state="phase-one"] .phase-one-content[data-scene="world-reveal"][data-passage="27"] { min-height: min(250px, calc(46svh - 8px)); }
   .experience[data-state="phase-one"] .phase-one-content[data-scene="phase-two-blue"] { transform: translate3d(-50%, calc(50svh - 50%), 0) scale(1); }
   .loading-label { margin-bottom: 19px; }
   .letter-layout { width: min(620px, 100%); }
