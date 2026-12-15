@@ -30,7 +30,7 @@ export class CosmicSequenceAudio {
     this.lastUiPopTime = -1;
   }
 
-  start() {
+  start({ resume = true } = {}) {
     if (this.context || this.audioFailed) return;
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return;
@@ -62,7 +62,7 @@ export class CosmicSequenceAudio {
       this.battleLow = this.createTone(46, "sine");
       this.battleHigh = this.createTone(73, "triangle");
       this.battleNoise = this.createNoiseBed();
-      this.resumePromise = context.resume().catch(() => this.disable());
+      if (resume) this.resumePromise = context.resume().catch(() => this.disable());
     } catch {
       try { void this.context?.close?.().catch(() => {}); } catch {}
       this.context = null;
@@ -414,18 +414,16 @@ export class CosmicSequenceAudio {
     }
   }
 
-  async playUiPop() {
-    if (!this.context) this.start();
+  playUiPop() {
+    // Create the shared graph from the button's trusted click, then keep the
+    // resume request and the pop scheduling inside that same user gesture.
+    if (!this.context) this.start({ resume: false });
     const context = this.context;
     if (!context || this.audioFailed || context.state === "closed") return;
     try {
       if (context.state !== "running") {
-        this.resumePromise = context.resume();
-        await this.resumePromise;
-      } else if (this.resumePromise) {
-        await this.resumePromise;
+        this.resumePromise = context.resume().catch(() => this.disable());
       }
-      if (context !== this.context || this.audioFailed || context.state !== "running") return;
       const now = this.audioTime();
       if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
       this.lastUiPopTime = now;
@@ -436,7 +434,7 @@ export class CosmicSequenceAudio {
       oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
       level.gain.cancelScheduledValues(now);
       level.gain.setValueAtTime(.0001, now);
-      level.gain.exponentialRampToValueAtTime(.10, now + .01);
+      level.gain.exponentialRampToValueAtTime(.24, now + .01);
       level.gain.exponentialRampToValueAtTime(.0001, now + .12);
     } catch { this.disable(); }
   }
