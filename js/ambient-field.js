@@ -697,10 +697,19 @@ export class AmbientField {
     showPink = opacityPink > .006 && pinkRadius > 1;
     showGreen = opacityGreen > .006 && greenRadius > 1;
 
+    const souls = {
+      pink: { x: pinkX, y: pinkY, radius: pinkRadius, opacity: opacityPink },
+      green: { x: greenX, y: greenY, radius: greenRadius, opacity: opacityGreen },
+    };
+    souls.center = {
+      x: (souls.pink.x + souls.green.x) * .5,
+      y: (souls.pink.y + souls.green.y) * .5,
+      radius: Math.max(souls.pink.radius, souls.green.radius),
+    };
+
     if (scene === "origin-explosion") {
       const blast = ease(elapsed / (this.reducedMotion ? 650 : 2550));
-      const cx = (pinkX + greenX) * .5;
-      const cy = (pinkY + greenY) * .5;
+      const { x: cx, y: cy } = souls.center;
       if (blast < .28) {
         const coreRadius = minSide * (.15 + blast * .13);
         this.drawSoulMass(cx - minSide * .018, cy, coreRadius, t, pink, 0, 1);
@@ -740,17 +749,19 @@ export class AmbientField {
     if (scene === "phase-two-blue") return;
     ctx.globalCompositeOperation = "lighter";
     if (scene === "encounter" || scene === "union" || scene === "approach" || scene === "fusion") {
-      this.drawSoulBridge(pinkX, pinkY, greenX, greenY, minSide, t, 3);
-      if (scene === "union" || scene === "fusion") this.drawSharedOrbit(w, h, minSide, t, 3);
+      this.drawSoulBridge(souls.pink.x, souls.pink.y, souls.green.x, souls.green.y, minSide, t, 3);
+      if (scene === "union" || scene === "fusion") {
+        this.drawSharedOrbit(souls.center.x, souls.center.y, minSide, t, 3, souls.center.radius / (minSide * .115));
+      }
     }
-    if (showPink) this.drawSoulMass(pinkX, pinkY, Math.max(1, pinkRadius), t, pink, 0, opacityPink);
-    if (showGreen) this.drawSoulMass(greenX, greenY, Math.max(1, greenRadius), t, green, 1, opacityGreen);
+    if (showPink) this.drawSoulMass(souls.pink.x, souls.pink.y, Math.max(1, souls.pink.radius), t, pink, 0, souls.pink.opacity);
+    if (showGreen) this.drawSoulMass(souls.green.x, souls.green.y, Math.max(1, souls.green.radius), t, green, 1, souls.green.opacity);
     if (scene === "zero-point") {
       const rings = 3;
       for (let i = 0; i < rings; i++) {
         const wave = ((t * .12 + i / rings) % 1);
         ctx.beginPath();
-        ctx.arc(w * .5, h * .5, radius * (1.25 + wave * 2.5), 0, Math.PI * 2);
+        ctx.arc(souls.center.x, souls.center.y, souls.center.radius * (1.25 + wave * 2.5), 0, Math.PI * 2);
         ctx.strokeStyle = i % 2 ? `rgba(255,105,194,${.38 * (1 - wave)})` : `rgba(74,255,165,${.4 * (1 - wave)})`;
         ctx.lineWidth = minSide * .004;
         ctx.stroke();
@@ -880,10 +891,8 @@ export class AmbientField {
     ctx.restore();
   }
 
-  drawSharedOrbit(w, h, minSide, motion, sequence) {
+  drawSharedOrbit(centerX, centerY, minSide, motion, sequence, scale = 1) {
     const ctx = this.context;
-    const centerX = w * .5;
-    const centerY = h * .48;
     const fade = sequence === 3 ? 1 : .48;
     ctx.save();
     ctx.globalAlpha = fade;
@@ -892,7 +901,7 @@ export class AmbientField {
     ctx.lineWidth = Math.max(1, minSide * .002);
     for (let ring = 0; ring < 3; ring++) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, minSide * (.22 + ring * .045), minSide * (.072 + ring * .018), ring * .34, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, minSide * (.22 + ring * .045) * scale, minSide * (.072 + ring * .018) * scale, ring * .34, 0, Math.PI * 2);
       ctx.strokeStyle = ring % 2 ? "rgba(255,118,202,.28)" : "rgba(131,255,190,.3)";
       ctx.shadowColor = ctx.strokeStyle;
       ctx.shadowBlur = minSide * .022;

@@ -123,3 +123,6 @@ if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 }
+// Prepare the existing Web Audio graph while the first interactive screen is
+// ready. The context stays suspended until a valid button click resumes it.
+ambience.prepareAudio();
