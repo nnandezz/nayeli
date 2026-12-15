@@ -66,26 +66,24 @@
       <section class="phase-one-screen screen-layer" id="phase-one-screen" aria-label="Fase uno: Dos almas, dos energías" aria-hidden="true" inert tabindex="-1">
         <div class="phase-one-content" id="phase-one-content" data-sequence="1">
           <p class="phase-one-caption" id="phase-one-caption" aria-live="polite"></p>
-          <button class="action-button phase-continue" id="phase-continue" type="button">Continuar</button>
+          <button class="action-button phase-continue" id="phase-continue" type="button"><span>Continuar</span></button>
         </div>
       </section>
 
       <section class="phase-two-screen screen-layer" id="phase-two-screen" aria-label="Fase dos: Recuerdos" aria-hidden="true" inert tabindex="-1">
         <div class="phase-two-world" id="phase-two-world">
-          <div class="phase-two-prologue" id="phase-two-prologue">
-            <p class="phase-two-kicker">FASE DOS · RECUERDOS</p>
+          <div class="phase-two-prologue" id="phase-two-title-screen" hidden>
             <h2 class="phase-two-heading">Nuestra historia</h2>
-            <div class="phase-two-prologue-copy">
-              <p>De dos almas nació un mundo compartido. Ahora, dentro de él, empieza a tomar forma la historia que cada una fue dejando en la otra.</p>
-              <p>Hay canciones que guardan momentos, personajes que nos hacen pensar en nosotros y detalles que, desde que nos encontramos, significan algo distinto.</p>
-              <p>Vamos a recorrerlos despacio. Un recuerdo puede abrir una puerta a todo lo que hemos vivido y a lo que todavía nos queda por descubrir.</p>
-            </div>
-            <div class="phase-two-intro-reference">
-              <h3>RECUERDOS</h3>
-              <p>En esta sección vas a encontrar cada canción, personajes o momentos que me recuerdan a ti, o a nosotros como pareja.</p>
-              <p>Desplaza hacia abajo, o utiliza el índice que aparezca a la derecha, el cuál se despliega pulsando en la flecha.</p>
-            </div>
-            <button class="action-button phase-two-enter" id="phase-two-enter" type="button"><span>Entrar en los recuerdos</span></button>
+            <p class="phase-two-hint">Pulsa «Continuar» para avanzar.</p>
+            <button class="action-button phase-two-enter" id="phase-two-title-continue" type="button" data-phase-two-action="title-continue"><span>Continuar</span></button>
+          </div>
+
+          <div class="phase-two-announcement" id="phase-two-announcement" hidden>
+            <p class="phase-two-kicker">UN RECORRIDO POR LO QUE NOS UNE</p>
+            <h2 class="phase-two-heading">Recuerdos</h2>
+            <p class="phase-two-announcement-copy">Cada canción y cada historia guarda algo que me recuerda a ti, o a nosotros como pareja.</p>
+            <p class="phase-two-hint">Pulsa «Continuar» para comenzar.</p>
+            <button class="action-button phase-two-enter" id="phase-two-start-memories" type="button" data-phase-two-action="announcement-continue"><span>Continuar</span></button>
           </div>
 
           <article class="phase-two-memory" id="phase-two-memory" aria-live="polite" aria-atomic="true" hidden></article>
@@ -95,16 +93,11 @@
             <p class="phase-two-counter" id="phase-two-counter" aria-live="polite"></p>
             <button class="phase-two-nav-button phase-two-next" id="phase-two-next" type="button">Continuar</button>
           </div>
-
-          <aside class="phase-two-index" id="phase-two-index" aria-label="Índice de recuerdos" hidden>
-            <button class="phase-two-index-toggle" id="phase-two-index-toggle" type="button" aria-expanded="false" aria-controls="phase-two-index-list" aria-label="Abrir índice de recuerdos">ÍNDICE <span aria-hidden="true">⌄</span></button>
-            <ol class="phase-two-index-list" id="phase-two-index-list" hidden></ol>
-          </aside>
-          <p class="phase-two-guidance" id="phase-two-guidance" hidden>Usa «Continuar» para avanzar, «Anterior» para volver o abre el índice para elegir un recuerdo.</p>
         </div>
       </section>
 
       <audio id="universe-music" src="./assets/audio/cosmic-music.mp3" loop preload="auto"></audio>
+      <audio id="phase-two-track" preload="none"></audio>
 
       <nav class="free-index" id="free-index" aria-label="Índice de navegación" aria-hidden="true" inert>
         <h2>Índice</h2>
