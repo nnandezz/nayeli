@@ -40,10 +40,9 @@ let musicEligible = false;
 let musicStarted = false;
 let musicStarting = false;
 let phaseTwoMusicMode = false;
-document.addEventListener("click", event => {
-  const target = event.target instanceof Element ? event.target : null;
-  const button = target?.closest("button");
-  if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+window.addEventListener("click", event => {
+  const button = event.composedPath().find(node => node?.tagName === "BUTTON" && typeof node.matches === "function") || null;
+  if (!button || button.matches(":disabled") || button.getAttribute("aria-disabled") === "true") return;
   if (musicEligible && !phaseTwoMusicMode) startUniverseMusic();
   ambience.playUiPop();
 }, true);

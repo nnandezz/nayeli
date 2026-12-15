@@ -425,25 +425,27 @@ export class CosmicSequenceAudio {
     // resume request inside that gesture and schedule once the context runs.
     if (!this.context) this.start({ resume: false });
     const context = this.context;
-    if (!context || this.audioFailed || context.state === "closed") return;
+    if (!context || context.state === "closed" || !this.master) return;
     const schedulePop = () => {
-      if (context !== this.context || this.audioFailed || context.state !== "running") return;
-      const now = this.audioTime();
-      if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
-      this.lastUiPopTime = now;
-      if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
-      const { oscillator, level } = this.uiPopVoice;
-      oscillator.frequency.cancelScheduledValues(now);
-      oscillator.frequency.setValueAtTime(520, now);
-      oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
-      level.gain.cancelScheduledValues(now);
-      level.gain.setValueAtTime(.0001, now);
-      level.gain.exponentialRampToValueAtTime(.24, now + .01);
-      level.gain.exponentialRampToValueAtTime(.0001, now + .12);
+      if (context !== this.context || context.state !== "running") return;
+      try {
+        const now = this.audioTime();
+        if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
+        this.lastUiPopTime = now;
+        if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
+        const { oscillator, level } = this.uiPopVoice;
+        oscillator.frequency.cancelScheduledValues(now);
+        oscillator.frequency.setValueAtTime(520, now);
+        oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
+        level.gain.cancelScheduledValues(now);
+        level.gain.setValueAtTime(.0001, now);
+        level.gain.exponentialRampToValueAtTime(.24, now + .01);
+        level.gain.exponentialRampToValueAtTime(.0001, now + .12);
+      } catch { /* A POP failure must not disable the battle or phase audio graph. */ }
     };
 
     if (context.state === "running") {
-      try { schedulePop(); } catch { this.disable(); }
+      schedulePop();
       return;
     }
     if (this.uiPopPending) return;
@@ -451,7 +453,7 @@ export class CosmicSequenceAudio {
     try {
       this.resumePromise = context.resume()
         .then(schedulePop)
-        .catch(() => this.disable())
+        .catch(() => {})
         .finally(() => { this.uiPopPending = false; });
     } catch {
       this.uiPopPending = false;
