@@ -2,6 +2,7 @@ import { AmbientField } from "./ambient-field.js";
 import { ExperienceController } from "./experience-controller.js";
 import { runInitialLoading } from "./loading-sequence.js";
 import { PhaseOneDirector } from "./phase-one-director.js";
+import { PhaseTwoDirector } from "./phase-two-director.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
 
@@ -12,7 +13,7 @@ const letterScreen = document.querySelector("#letter-screen");
 const welcomeScreen = document.querySelector("#world-welcome-screen");
 const originStoryScreen = document.querySelector("#world-origin-screen");
 const phaseOneScreen = document.querySelector("#phase-one-screen");
-const phaseTwoTestScreen = document.querySelector("#phase-two-test-screen");
+const phaseTwoScreen = document.querySelector("#phase-two-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -40,7 +41,8 @@ document.addEventListener("click", event => {
   if (musicEligible) startUniverseMusic();
   ambience.playUiPop();
 }, true);
-const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwoTest() });
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion });
+const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({
   root,
@@ -49,7 +51,7 @@ const controller = new ExperienceController({
   welcomeScreen,
   originStoryScreen,
   phaseOneScreen,
-  phaseTwoTestScreen,
+  phaseTwoScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -64,6 +66,10 @@ const controller = new ExperienceController({
   onExperienceStart: () => ambience.startLavaField(),
   onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
   onPhaseOneStart: () => { void phaseOne.start(); },
+  onPhaseTwoStart: () => {
+    ambience.setLavaPalette("green-pink", reducedMotion ? 0 : 3200);
+    phaseTwo.start();
+  },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;

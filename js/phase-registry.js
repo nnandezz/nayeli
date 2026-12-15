@@ -1,5 +1,5 @@
-/** Phase 2 test scene is registered separately so it cannot unlock free mode. */
-export const PHASE_TWO_TEST = Object.freeze({ id: "phase-two-test", title: "Prueba de la fase 2" });
+/** The memories chapter is part of the guided experience, not a completion or free-mode unlock. */
+export const PHASE_TWO = Object.freeze({ id: "phase-two", title: "Recuerdos" });
 
 /** Guided phases available for free navigation after the guided story is completed. */
 export const STORY_PHASES = Object.freeze([]);
