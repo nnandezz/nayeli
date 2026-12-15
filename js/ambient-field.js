@@ -63,6 +63,8 @@ export class AmbientField {
     this.phaseSequenceStart = 0;
     this.phaseEnergyStart = null;
     this.phaseExplosionStart = null;
+    this.phaseExplosionComplete = false;
+    this.phaseExplosionWaiters = [];
     this.phaseVisualState = null;
     this.phaseVisualTimestamp = null;
     this.paletteTransition = null;
@@ -85,6 +87,7 @@ export class AmbientField {
     this.intensityAnimation = null;
     this.renderMode = "ambient";
     this.transitionStart = 0;
+    this.chapterTransition = null;
     this.transitionDuration = reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
@@ -229,6 +232,10 @@ export class AmbientField {
       this.phaseEnergyStart = now;
       this.phaseExplosionStart = null;
     }
+    if (next === "origin-explosion") {
+      this.phaseExplosionStart = null;
+      this.phaseExplosionComplete = false;
+    }
     if (next === "origin-explosion" && this.phaseEnergyStart === null) this.phaseEnergyStart = now - 9500;
     if (next === "world-reveal") {
       this.phaseEnergyStart = null;
@@ -237,7 +244,6 @@ export class AmbientField {
     const audioPhase = { fusion: "fusion", "zero-point": "zero-point", "world-reveal": "universe" }[next];
     if (audioPhase) this.runAudio("enterPhase", audioPhase);
     if (next === "world-reveal") this.setLavaPalette("green-pink", 0);
-    if (next === "phase-two-blue") this.setLavaPalette("blue", this.reducedMotion ? 0 : 2600);
     if (this.reducedMotion) this.paint(performance.now());
     else this.start();
   }
@@ -272,6 +278,44 @@ export class AmbientField {
       start: now,
       duration,
     };
+  }
+
+  waitForPhaseOneExplosion() {
+    if (this.phaseExplosionComplete) return Promise.resolve(true);
+    return new Promise(resolve => this.phaseExplosionWaiters.push(resolve));
+  }
+
+  startPhaseTwoChapterTransition() {
+    if (this.chapterTransition) return this.chapterTransition.completion;
+    const now = performance.now();
+    const transition = {
+      start: now,
+      blackout: this.reducedMotion ? 450 : 1250,
+      darkness: this.reducedMotion ? 220 : 520,
+      blueReveal: this.reducedMotion ? 700 : 1750,
+      settle: this.reducedMotion ? 500 : 2600,
+      completion: null,
+      resolve: null,
+    };
+    transition.completion = new Promise(resolve => { transition.resolve = resolve; });
+    this.chapterTransition = transition;
+    this.paletteTransition = null;
+    this.paletteMode = "green-pink";
+    this.phaseOneSequence = null;
+    this.phaseExplosionComplete = false;
+    this.vignette?.style.removeProperty("opacity");
+    this.lastPaint = null;
+    if (this.reducedMotion) this.scheduleReducedTransitionFrame();
+    else this.start();
+    this.paint(now);
+    return transition.completion;
+  }
+
+  completePhaseOneExplosion() {
+    if (this.phaseExplosionComplete) return;
+    this.phaseExplosionComplete = true;
+    const waiters = this.phaseExplosionWaiters.splice(0);
+    for (const resolve of waiters) resolve(true);
   }
 
   playUiPop() { this.runAudio("playUiPop"); }
@@ -316,15 +360,24 @@ export class AmbientField {
       this.reducedTransitionFrame = 0;
       return;
     }
-    if (this.pausedAt && this.renderMode === "transition") this.transitionStart += performance.now() - this.pausedAt;
+    if (this.pausedAt) {
+      const pausedDuration = performance.now() - this.pausedAt;
+      if (this.renderMode === "transition") this.transitionStart += pausedDuration;
+      if (this.chapterTransition) this.chapterTransition.start += pausedDuration;
+      if (this.phaseOneSequence) {
+        this.phaseSequenceStart += pausedDuration;
+        if (this.phaseEnergyStart !== null) this.phaseEnergyStart += pausedDuration;
+        if (this.phaseExplosionStart !== null) this.phaseExplosionStart += pausedDuration;
+      }
+    }
     this.pausedAt = 0;
     this.lastPaint = null;
-    if (this.reducedMotion && this.renderMode === "transition") this.scheduleReducedTransitionFrame();
+    if (this.reducedMotion && (this.renderMode === "transition" || this.chapterTransition)) this.scheduleReducedTransitionFrame();
     this.scheduleNextFrame();
   }
 
   scheduleReducedTransitionFrame() {
-    if (!this.visible || this.reducedTransitionFrame || this.renderMode !== "transition") return;
+    if (!this.visible || this.reducedTransitionFrame || (this.renderMode !== "transition" && !this.chapterTransition)) return;
     this.reducedTransitionFrame = requestAnimationFrame(timestamp => {
       this.reducedTransitionFrame = 0;
       this.paint(timestamp);
@@ -433,6 +486,39 @@ export class AmbientField {
 
     if (this.renderMode === "lava") {
       if (!this.phaseOneSequence) this.runAudio("enterPhase", "universe");
+      if (this.chapterTransition) {
+        const transition = this.chapterTransition;
+        const elapsed = Math.max(0, timestamp - transition.start);
+        const ease = value => { const p = clamp(value); return p * p * (3 - 2 * p); };
+        ctx.globalCompositeOperation = "source-over";
+        if (elapsed < transition.blackout) {
+          const palette = this.getLavaPalette(timestamp);
+          this.drawLava(timestamp / 1000, 1, palette);
+          ctx.fillStyle = `rgba(0,0,0,${ease(elapsed / transition.blackout)})`;
+          ctx.fillRect(0, 0, w, h);
+        } else if (elapsed < transition.blackout + transition.darkness) {
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, w, h);
+        } else if (elapsed < transition.blackout + transition.darkness + transition.blueReveal) {
+          this.paletteMode = "blue";
+          this.paletteTransition = null;
+          this.drawLava(timestamp / 1000, 1, LAVA_BLUE);
+          const reveal = ease((elapsed - transition.blackout - transition.darkness) / transition.blueReveal);
+          ctx.fillStyle = `rgba(0,0,0,${1 - reveal})`;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          this.paletteMode = "blue";
+          this.paletteTransition = null;
+          this.drawLava(timestamp / 1000, 1, LAVA_BLUE);
+          if (elapsed >= transition.blackout + transition.darkness + transition.blueReveal + transition.settle) {
+            this.chapterTransition = null;
+            this.runAudio("enterPhase", "universe");
+            transition.resolve?.();
+          }
+        }
+        ctx.globalCompositeOperation = "source-over";
+        return;
+      }
       ctx.globalCompositeOperation = "source-over";
       const palette = this.getLavaPalette(timestamp);
       const base = palette[8];
@@ -572,6 +658,7 @@ export class AmbientField {
     const h = this.height;
     const minSide = Math.min(w, h);
     const scene = this.phaseOneSequence;
+    if (scene === "phase-one-hook") return;
     const t = this.reducedMotion ? 0 : motion;
     const elapsed = this.reducedMotion ? 10_000 : Math.max(0, timestamp - this.phaseSequenceStart);
     const ease = value => { const p = Math.min(1, Math.max(0, value)); return p * p * (3 - 2 * p); };
@@ -739,6 +826,7 @@ export class AmbientField {
       const blast = this.reducedMotion ? 1 : clamp((timestamp - this.phaseExplosionStart) / duration);
       this.runAudio("updateExplosion", blast);
       this.drawZeroPointExplosion(blast, t, souls.center.x, souls.center.y);
+      if (blast >= 1) this.completePhaseOneExplosion();
       return;
     }
     if (scene === "zero-point") {
@@ -759,7 +847,7 @@ export class AmbientField {
       return;
     }
 
-    if (scene === "phase-two-blue") return;
+    if (scene === "phase-one-hook") return;
     ctx.globalCompositeOperation = "lighter";
     if (scene === "encounter" || scene === "union" || scene === "approach" || scene === "fusion") {
       this.drawSoulBridge(souls.pink.x, souls.pink.y, souls.green.x, souls.green.y, minSide, t, 3);

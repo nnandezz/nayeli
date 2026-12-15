@@ -5,7 +5,7 @@ const MEMORIES = [
       "Esta canción es muy especial para mí, no solo porque describe literalmente nuestro amor, sino porque fue la primera canción que escuché de Lucho. El 27 de marzo de 2025 salió esta canción y YouTube me recomendó el videoclip. Desde que la escuché me enamoré de la música de Lulú y, desde que te conozco, entiendo perfectamente lo que sintió al escribirla.",
       "Además, tanto la portada como el videoclip están llenos del color azul, que como ya sabrás, es nuestro color. Cada vez que veo ese azul me acuerdo de ti."
     ],
-    embed: "https://open.spotify.com/embed/album/01rmWgULgFerhGFFXqQuty"
+    trackId: "acelera"
   },
   {
     kind: "song", layout: "soft-orbit", title: "AIRE", artist: "Lucho RK", indexLabel: "• AIRE",
@@ -13,7 +13,7 @@ const MEMORIES = [
       "Esta perfectamente una de mis canciones favoritas de Lucho, significa muchas cosas, pero sobre todo, la vuelta del Lucho romántico que tanto estaba esperando.",
       "Además de que salió en una fecha en la que tú y yo estábamos separados, cosa que no volverá a ocurrir nunca más."
     ],
-    embed: "https://open.spotify.com/embed/album/5X1QJwRKRpyteu2TsPiLJx"
+    trackId: "aire"
   },
   {
     kind: "song", layout: "resonance", title: "POR QUÉ SERÁ", artist: "Lucho RK", indexLabel: "• POR QUÉ SERÁ",
@@ -23,7 +23,7 @@ const MEMORIES = [
       "Cada pregunta que te hagas, cada duda que tengas, cada vez que estés sensible... Piensa que será por algo."
     ],
     quote: "No sé si es casualidad,\nque nuestros horóscopos sean compatibles\nen amor y amistad,\npor algo será...",
-    embed: "https://open.spotify.com/embed/album/0k5P4aqC9iza7uIT9vuZ7F"
+    trackId: "porque-sera"
   },
   {
     kind: "song", layout: "horizon", title: "GÁLDAR", artist: "Quevedo", indexLabel: "• GÁLDAR",
@@ -32,7 +32,7 @@ const MEMORIES = [
       "Habla de esa sensación de conocer a alguien y sentir que llevas toda la vida junto a esa persona. De cómo, aunque tuviésemos todo el tiempo del mundo para conocernos, desde el primer momento sentíamos una conexión enorme.",
       "Lo mejor de todo esto es que el resultado ha sido tal y como esperábamos: no una vida perfecta, sino una vida juntos."
     ],
-    embed: "https://open.spotify.com/embed/album/2uB2UFNP7LB66axhwKdpcD"
+    trackId: "galdar"
   },
   {
     kind: "song", layout: "summer-glass", title: "COLUMBIA", artist: "Quevedo", indexLabel: "• Columbia",
@@ -42,7 +42,7 @@ const MEMORIES = [
       "Tristemente, la canción no tiene un buen final, ya que en el videoclip se ve cómo terminan separándose y ella acaba pasando de él cuando la llama, pese a todo lo que han vivido durante ese verano juntos.",
       "Por supuesto, espero que nosotros no acabemos así, porque todavía tenemos toda una vida por delante para seguir construyendo nuestra historia juntitos."
     ],
-    embed: "https://open.spotify.com/embed/album/07kam1Dks7GIucbSelfvyX"
+    trackId: "columbia"
   },
   {
     kind: "playlist", layout: "playlist-reveal", indexLabel: "Lista completa",
@@ -116,156 +116,104 @@ function node(tag, className, text) {
 }
 
 export class PhaseTwoDirector {
-  constructor({ screen, reducedMotion = false }) {
+  constructor({ screen, reducedMotion = false, audio }) {
     this.screen = screen;
     this.reducedMotion = reducedMotion;
-    this.prologue = screen.querySelector("#phase-two-prologue");
+    this.audio = audio;
+    this.title = screen.querySelector("#phase-two-title-screen");
+    this.announcement = screen.querySelector("#phase-two-announcement");
     this.memory = screen.querySelector("#phase-two-memory");
     this.navigation = screen.querySelector("#phase-two-navigation");
     this.previousButton = screen.querySelector("#phase-two-previous");
     this.nextButton = screen.querySelector("#phase-two-next");
     this.counter = screen.querySelector("#phase-two-counter");
-    this.guidance = screen.querySelector("#phase-two-guidance");
-    this.index = screen.querySelector("#phase-two-index");
-    this.indexToggle = screen.querySelector("#phase-two-index-toggle");
-    this.indexList = screen.querySelector("#phase-two-index-list");
     this.current = -1;
+    this.step = "title";
     this.busy = false;
     this.started = false;
-    this.prologue.querySelector("#phase-two-enter").addEventListener("click", () => { void this.goTo(0); });
-    this.previousButton.addEventListener("click", () => { void this.goTo(this.current - 1); });
-    this.nextButton.addEventListener("click", () => { void this.goTo(this.current === MEMORIES.length - 1 ? -1 : this.current + 1); });
-    this.indexToggle.addEventListener("click", () => this.toggleIndex());
-    this.buildIndex();
-    this.screen.addEventListener("wheel", event => this.handleWheel(event), { passive: false });
-    this.screen.addEventListener("touchstart", event => {
-      this.touchStartY = event.changedTouches[0]?.clientY ?? null;
-      this.touchStartTarget = event.target;
-    }, { passive: true });
-    this.screen.addEventListener("touchend", event => this.handleTouch(event), { passive: false });
-  }
-
-  buildIndex() {
-    const groups = [
-      { title: "CANCIONES", from: 0, to: 6 },
-      { title: "PERSONAJES", from: 6, to: MEMORIES.length },
-    ];
-    for (const group of groups) {
-      const heading = node("li", "phase-two-index-heading", group.title);
-      this.indexList.append(heading);
-      for (let index = group.from; index < group.to; index++) {
-        const item = node("li", "phase-two-index-item");
-        const button = node("button", "phase-two-index-link", MEMORIES[index].indexLabel);
-        button.type = "button";
-        button.addEventListener("click", () => { void this.goTo(index); });
-        item.append(button);
-        this.indexList.append(item);
-      }
-    }
+    this.audio.onUpdate = () => {
+      this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
+      if (this.busy) this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    };
+    this.screen.addEventListener("click", event => {
+      const button = event.target.closest("button[data-phase-two-action]");
+      if (!button || button.disabled || this.busy) return;
+      if (button.dataset.phaseTwoAction === "title-continue") void this.showAnnouncement();
+      else if (button.dataset.phaseTwoAction === "announcement-continue") void this.goTo(0);
+      else if (button.dataset.phaseTwoAction === "track-toggle") void this.audio.toggle(button.dataset.trackId);
+    });
+    this.previousButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current - 1); });
+    this.nextButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current === MEMORIES.length - 1 ? -1 : this.current + 1); });
   }
 
   start() {
     if (this.started) return false;
     this.started = true;
+    this.step = "title";
     this.current = -1;
-    this.prologue.hidden = false;
+    this.title.hidden = false;
+    this.announcement.hidden = true;
     this.memory.hidden = true;
     this.navigation.hidden = true;
-    this.index.hidden = true;
-    this.guidance.hidden = true;
+    this.title.classList.add("is-entering");
+    void this.title.offsetWidth;
+    window.setTimeout(() => this.title.classList.remove("is-entering"), this.reducedMotion ? 0 : 40);
     return true;
   }
 
-  toggleIndex() {
-    const open = this.indexToggle.getAttribute("aria-expanded") !== "true";
-    this.indexToggle.setAttribute("aria-expanded", String(open));
-    this.indexToggle.querySelector("span").textContent = open ? "⌃" : "⌄";
-    this.indexToggle.setAttribute("aria-label", open ? "Cerrar índice de recuerdos" : "Abrir índice de recuerdos");
-    this.indexList.hidden = !open;
-  }
-
-  handleWheel(event) {
-    if (!this.started || this.busy || Math.abs(event.deltaY) < 24) return;
-    if (event.target.closest(".phase-two-index")) return;
-    if (event.deltaY > 0) {
-      const panel = this.memory;
-      const atBottom = panel.hidden || panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 3;
-      if (atBottom) {
-        event.preventDefault();
-        void this.goTo(this.current === -1 ? 0 : this.current === MEMORIES.length - 1 ? -1 : this.current + 1);
-      }
-    } else {
-      const atTop = this.memory.hidden || this.memory.scrollTop <= 2;
-      if (atTop) {
-        event.preventDefault();
-        void this.goTo(this.current <= 0 ? -1 : this.current - 1);
-      }
-    }
-  }
-
-  handleTouch(event) {
-    if (!this.started || this.busy || this.touchStartY === null) return;
-    const distance = this.touchStartY - (event.changedTouches[0]?.clientY ?? this.touchStartY);
-    this.touchStartY = null;
-    if (Math.abs(distance) < 60 || this.touchStartTarget?.closest?.("button, iframe, .phase-two-index")) return;
-    const panel = this.current < 0 ? this.prologue : this.memory;
-    const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 3;
-    const atTop = panel.scrollTop <= 2;
-    if (distance > 0 && atBottom) {
-      event.preventDefault();
-      void this.goTo(this.current === -1 ? 0 : this.current === MEMORIES.length - 1 ? -1 : this.current + 1);
-    } else if (distance < 0 && atTop) {
-      event.preventDefault();
-      void this.goTo(this.current <= 0 ? -1 : this.current - 1);
-    }
+  async showAnnouncement() {
+    if (!this.started || this.busy || this.step !== "title") return false;
+    return this.transitionTo("announcement");
   }
 
   async goTo(index) {
-    if (!this.started || this.busy) return false;
+    if (!this.started || this.busy || this.step === "title") return false;
     if (index < -1 || index >= MEMORIES.length) return false;
+    if (index === -1 && this.step !== "memory") return false;
+    if (index >= 0 && this.step === "announcement" && index !== 0) return false;
+    this.current = index;
+    return this.transitionTo(index < 0 ? "announcement" : "memory", index);
+  }
+
+  async transitionTo(nextStep, index = this.current) {
     this.busy = true;
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
-    const active = this.current < 0 ? this.prologue : this.memory;
+    this.navigation.hidden = true;
+    const active = this.step === "title" ? this.title : this.step === "announcement" ? this.announcement : this.memory;
     if (!active.hidden) active.classList.add("is-leaving");
-    await wait(this.reducedMotion ? 0 : 420);
-    this.current = index;
-    this.prologue.hidden = index !== -1;
-    this.memory.hidden = index === -1;
-    this.navigation.hidden = index === -1;
-    this.index.hidden = index === -1;
-    this.guidance.hidden = index === -1;
-    if (index === -1) {
-      this.memory.replaceChildren();
-      this.indexList.querySelectorAll("button").forEach(button => button.removeAttribute("aria-current"));
-      this.indexList.hidden = true;
-      this.indexToggle.setAttribute("aria-expanded", "false");
-      this.indexToggle.querySelector("span").textContent = "⌄";
-      this.prologue.classList.remove("is-leaving");
-      this.prologue.classList.add("is-entering");
-    } else {
+    const stopAudio = this.step === "memory" ? this.audio.stop() : Promise.resolve();
+    await Promise.all([wait(this.reducedMotion ? 0 : 420), stopAudio]);
+
+    this.title.hidden = nextStep !== "title";
+    this.announcement.hidden = nextStep !== "announcement";
+    this.memory.hidden = nextStep !== "memory";
+    this.step = nextStep;
+    if (nextStep === "memory") {
       this.memory.replaceChildren(this.createMemory(MEMORIES[index], index));
       this.memory.scrollTop = 0;
       this.memory.className = `phase-two-memory layout-${MEMORIES[index].layout} is-entering`;
-      this.previousButton.textContent = index === 0 ? "Introducción" : "Anterior";
-      this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al comienzo" : "Continuar";
+      this.previousButton.textContent = index === 0 ? "Presentación" : "Anterior";
+      this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al anuncio" : "Continuar";
       this.counter.textContent = `Recuerdo ${index + 1} de ${MEMORIES.length}`;
-      this.indexList.querySelectorAll("button").forEach((button, buttonIndex) => {
-        if (buttonIndex === index) button.setAttribute("aria-current", "step");
-        else button.removeAttribute("aria-current");
-      });
-      if (this.indexList.hidden) {
-        this.indexToggle.setAttribute("aria-expanded", "false");
-        this.indexToggle.querySelector("span").textContent = "⌄";
-      }
+    } else {
+      active.classList.remove("is-leaving");
+      const target = nextStep === "title" ? this.title : this.announcement;
+      target.classList.remove("is-leaving");
+      target.classList.add("is-entering");
+      this.current = -1;
     }
-    void this.prologue.offsetWidth;
+    void this.title.offsetWidth;
+    void this.announcement.offsetWidth;
     void this.memory.offsetWidth;
     window.setTimeout(() => {
-      this.prologue.classList.remove("is-entering");
+      this.title.classList.remove("is-entering");
+      this.announcement.classList.remove("is-entering");
       this.memory.classList.remove("is-entering");
     }, this.reducedMotion ? 0 : 40);
     await wait(this.reducedMotion ? 0 : 850);
+    this.navigation.hidden = nextStep !== "memory";
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = false; });
+    this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
     this.busy = false;
     return true;
   }
@@ -286,7 +234,6 @@ export class PhaseTwoDirector {
       header.append(node("h2", "phase-two-memory-title", memory.text));
     }
     content.append(header);
-
     if (memory.image) {
       const figure = node("figure", "phase-two-image-wrap");
       const image = node("img", "phase-two-image");
@@ -297,7 +244,6 @@ export class PhaseTwoDirector {
       figure.append(image);
       content.append(figure);
     }
-
     const copy = node("div", "phase-two-memory-copy");
     if (memory.kind === "playlist") {
       const link = node("a", "phase-two-spotify-link", memory.linkText);
@@ -307,29 +253,14 @@ export class PhaseTwoDirector {
       copy.append(link);
     } else {
       for (const [paragraphIndex, text] of memory.paragraphs.entries()) {
-        const paragraph = node("p", "phase-two-paragraph", text);
-        if (memory.kind === "character" && index === 6 && paragraphIndex === 2) paragraph.classList.add("phase-two-quote-followup");
-        copy.append(paragraph);
-        if (memory.quote && ((memory.kind === "song" && paragraphIndex === 0) || (memory.kind === "character" && index === 6 && paragraphIndex === 1))) {
-          const quote = node("blockquote", "phase-two-quote", memory.quote);
-          copy.append(quote);
-        }
+        copy.append(node("p", "phase-two-paragraph", text));
+        if (memory.quote && ((memory.kind === "song" && paragraphIndex === 0) || (memory.kind === "character" && index === 6 && paragraphIndex === 1))) copy.append(node("blockquote", "phase-two-quote", memory.quote));
       }
     }
     content.append(copy);
-
-    if (memory.embed) {
-      const frame = node("iframe", "phase-two-spotify-embed");
-      frame.src = memory.embed;
-      frame.title = `Spotify: ${memory.title}`;
-      frame.width = "100%";
-      frame.height = "352";
-      frame.setAttribute("frameborder", "0");
-      frame.setAttribute("allowfullscreen", "");
-      frame.loading = "lazy";
-      frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-      frame.referrerPolicy = "strict-origin-when-cross-origin";
-      content.append(frame);
+    if (memory.kind === "song") {
+      const player = this.audio.createPlayer(memory.trackId);
+      if (player) content.append(player);
     }
     return content;
   }

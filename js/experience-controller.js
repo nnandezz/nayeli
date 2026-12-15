@@ -57,7 +57,7 @@ const VISIBLE = {
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 export class ExperienceController {
-  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, phaseTwoScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseTwoStart, onPhaseChange, reducedMotion = false }) {
+  constructor({ root, invitationScreen, letterScreen, welcomeScreen, originStoryScreen, phaseOneScreen, phaseTwoScreen, experienceStage, freeIndex, phaseIndex, reopenLetterButton, letterScroll, openButton, letterActionButton, welcomeActionButton, progressStore, phases = [], onEnvironmentStart, onExperienceStart, onWelcomeTransitionStart, onWorldEntryStart, onPhaseOneStart, onPhaseTwoTransitionStart, onPhaseTwoStart, onPhaseChange, reducedMotion = false }) {
     this.root = root;
     this.screens = { invitation: invitationScreen, letter: letterScreen, welcome: welcomeScreen, originStory: originStoryScreen, phaseOne: phaseOneScreen, phaseTwo: phaseTwoScreen, stage: experienceStage, index: freeIndex };
     this.experienceStage = experienceStage;
@@ -75,6 +75,7 @@ export class ExperienceController {
     this.onWelcomeTransitionStart = onWelcomeTransitionStart;
     this.onWorldEntryStart = onWorldEntryStart;
     this.onPhaseOneStart = onPhaseOneStart;
+    this.onPhaseTwoTransitionStart = onPhaseTwoTransitionStart;
     this.onPhaseTwoStart = onPhaseTwoStart;
     this.onPhaseChange = onPhaseChange;
     this.duration = reducedMotion ? 450 : 1000;
@@ -232,7 +233,10 @@ export class ExperienceController {
     this.root.dataset.phase = PHASE_TWO.id;
     return this.transition("phase-one", "phase-two-transition", "phase-two", {
       duration: this.duration * 2,
-      before: () => this.onPhaseChange?.(PHASE_TWO, "guided"),
+      before: () => {
+        this.onPhaseChange?.(PHASE_TWO, "guided");
+        return this.onPhaseTwoTransitionStart?.();
+      },
       after: () => this.onPhaseTwoStart?.(),
     });
   }

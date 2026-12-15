@@ -1,0 +1,246 @@
+export const MEMORY_TRACKS = Object.freeze([
+  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "./assets/audio/spotify/acelera.mp3" },
+  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "./assets/audio/spotify/aire.mp3" },
+  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "./assets/audio/spotify/por-que-sera.mp3" },
+  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "./assets/audio/spotify/galdar.mp3" },
+  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "./assets/audio/spotify/columbia.mp3" },
+]);
+
+const makeNode = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+
+export class PhaseTwoAudio {
+  constructor({ trackElement, ambientMusic, reducedMotion = false }) {
+    this.trackElement = trackElement;
+    this.ambientMusic = ambientMusic;
+    this.reducedMotion = reducedMotion;
+    this.ambientVolume = .36;
+    this.trackVolume = .76;
+    this.duckedAmbientVolume = .065;
+    this.currentTrackId = null;
+    this.availability = new Map(MEMORY_TRACKS.map(track => [track.id, "checking"]));
+    this.preparation = null;
+    this.fadeFrame = 0;
+    this.fadeVersion = 0;
+    this.onUpdate = null;
+    this.trackElement.preload = "none";
+    this.trackElement.volume = 0;
+    this.trackElement.addEventListener("timeupdate", () => this.updateUi());
+    this.trackElement.addEventListener("loadedmetadata", () => this.updateUi());
+    this.trackElement.addEventListener("play", () => this.updateUi());
+    this.trackElement.addEventListener("pause", () => this.updateUi());
+    this.trackElement.addEventListener("ended", () => { void this.finishTrack(); });
+    this.trackElement.addEventListener("error", () => this.handleTrackError());
+  }
+
+  prepare() {
+    if (this.preparation) return this.preparation;
+    this.preparation = Promise.all(MEMORY_TRACKS.map(async track => {
+      try {
+        const response = await fetch(track.src, { method: "HEAD", cache: "no-store" });
+        this.availability.set(track.id, response.ok ? "ready" : "unavailable");
+      } catch {
+        this.availability.set(track.id, "unavailable");
+      }
+    })).then(() => {
+      this.updateUi();
+      return true;
+    });
+    return this.preparation;
+  }
+
+  getTrack(trackId) { return MEMORY_TRACKS.find(track => track.id === trackId) ?? null; }
+  isReady(trackId) { return this.availability.get(trackId) === "ready"; }
+
+  createPlayer(trackId) {
+    const track = this.getTrack(trackId);
+    if (!track) return null;
+    const player = makeNode("section", "memory-player");
+    player.dataset.trackId = track.id;
+
+    const cover = makeNode("div", "memory-player-cover");
+    cover.dataset.track = track.id;
+    cover.setAttribute("aria-hidden", "true");
+    cover.append(makeNode("span", "memory-player-cover-orbit"));
+    cover.append(makeNode("span", "memory-player-cover-title", track.title));
+    cover.append(makeNode("span", "memory-player-cover-album", track.album));
+    player.append(cover);
+
+    const details = makeNode("div", "memory-player-details");
+    details.append(makeNode("p", "memory-player-kicker", "RECUERDO MUSICAL"));
+    details.append(makeNode("h3", "memory-player-title", track.title));
+    details.append(makeNode("p", "memory-player-artist", track.artist));
+    details.append(makeNode("p", "memory-player-album", track.album));
+
+    const controls = makeNode("div", "memory-player-controls");
+    const playButton = makeNode("button", "memory-player-button");
+    playButton.type = "button";
+    playButton.dataset.phaseTwoAction = "track-toggle";
+    playButton.dataset.trackId = track.id;
+    playButton.disabled = true;
+    playButton.append(makeNode("span", "memory-player-play-icon", "▶"));
+    playButton.append(makeNode("span", "memory-player-button-label", "Comprobando audio…"));
+    controls.append(playButton);
+
+    const progress = makeNode("div", "memory-player-progress");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", `Progreso de ${track.title}`);
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", "100");
+    progress.setAttribute("aria-valuenow", "0");
+    const progressFill = makeNode("span", "memory-player-progress-fill");
+    progress.append(progressFill);
+    controls.append(progress);
+    const times = makeNode("div", "memory-player-times");
+    times.append(makeNode("span", "memory-player-current-time", "0:00"));
+    times.append(makeNode("span", "memory-player-duration", "--:--"));
+    controls.append(times);
+    controls.append(makeNode("p", "memory-player-status", "Comprobando si el instrumental está disponible…"));
+
+    details.append(controls);
+    player.append(details);
+    this.refreshPlayer(player);
+    return player;
+  }
+
+  refreshPlayer(player) {
+    const trackId = player?.dataset.trackId;
+    const track = this.getTrack(trackId);
+    if (!track) return;
+    const button = player.querySelector("[data-phase-two-action='track-toggle']");
+    const label = player.querySelector(".memory-player-button-label");
+    const icon = player.querySelector(".memory-player-play-icon");
+    const status = player.querySelector(".memory-player-status");
+    const ready = this.isReady(trackId);
+    const playing = this.currentTrackId === trackId && !this.trackElement.paused;
+    button.disabled = !ready;
+    button.classList.toggle("is-playing", playing);
+    label.textContent = !ready
+      ? this.availability.get(trackId) === "checking" ? "Comprobando audio…" : "Instrumental no disponible"
+      : playing ? "Pausar instrumental" : "Reproducir instrumental";
+    icon.textContent = playing ? "Ⅱ" : "▶";
+    status.textContent = this.availability.get(trackId) === "checking"
+      ? "Comprobando si el instrumental está disponible…"
+      : ready ? playing ? "Reproducción en curso" : "Instrumental disponible"
+        : "El MP3 se añadirá en assets/audio/spotify/.";
+    if (playing) this.updateProgress(player);
+  }
+
+  updateUi() {
+    this.onUpdate?.();
+  }
+
+  updateProgress(player) {
+    const duration = Number.isFinite(this.trackElement.duration) ? this.trackElement.duration : 0;
+    const currentTime = Number.isFinite(this.trackElement.currentTime) ? this.trackElement.currentTime : 0;
+    const percentage = duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0;
+    const fill = player.querySelector(".memory-player-progress-fill");
+    const progress = player.querySelector(".memory-player-progress");
+    const current = player.querySelector(".memory-player-current-time");
+    const total = player.querySelector(".memory-player-duration");
+    fill.style.transform = `scaleX(${percentage / 100})`;
+    progress.setAttribute("aria-valuenow", String(Math.round(percentage)));
+    current.textContent = this.formatTime(currentTime);
+    total.textContent = duration > 0 ? this.formatTime(duration) : "--:--";
+  }
+
+  formatTime(seconds) {
+    const safeSeconds = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+    return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
+  }
+
+  async toggle(trackId) {
+    const track = this.getTrack(trackId);
+    if (!track || !this.isReady(trackId)) return false;
+    if (this.currentTrackId === trackId && !this.trackElement.paused) {
+      await this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 600);
+      this.trackElement.pause();
+      this.updateUi();
+      return true;
+    }
+
+    this.cancelFade();
+    if (this.currentTrackId !== trackId) {
+      this.trackElement.pause();
+      this.trackElement.src = track.src;
+      this.trackElement.load();
+      this.trackElement.currentTime = 0;
+    }
+    this.currentTrackId = trackId;
+    this.trackElement.volume = .001;
+    let playback;
+    try { playback = this.trackElement.play(); }
+    catch { this.handleTrackError(); return false; }
+    this.updateUi();
+    try {
+      await playback;
+      if (this.currentTrackId !== trackId) return false;
+      await this.fadeVolumes(this.trackVolume, this.duckedAmbientVolume, this.reducedMotion ? 220 : 1100);
+      this.updateUi();
+      return true;
+    } catch {
+      this.handleTrackError();
+      return false;
+    }
+  }
+
+  stop({ duration = this.reducedMotion ? 180 : 700 } = {}) {
+    const hasTrack = this.currentTrackId !== null;
+    const completion = this.fadeVolumes(0, this.ambientVolume, hasTrack ? duration : 180);
+    return completion.then(() => {
+      this.trackElement.pause();
+      try { this.trackElement.currentTime = 0; } catch {}
+      this.currentTrackId = null;
+      this.updateUi();
+      return true;
+    });
+  }
+
+  async finishTrack() {
+    await this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 700);
+    this.currentTrackId = null;
+    this.updateUi();
+  }
+
+  handleTrackError() {
+    const trackId = this.currentTrackId;
+    if (trackId) this.availability.set(trackId, "unavailable");
+    this.cancelFade();
+    this.trackElement.pause();
+    this.trackElement.volume = 0;
+    this.currentTrackId = null;
+    void this.fadeVolumes(0, this.ambientVolume, this.reducedMotion ? 180 : 600);
+    this.updateUi();
+  }
+
+  cancelFade() {
+    this.fadeVersion++;
+    if (this.fadeFrame) cancelAnimationFrame(this.fadeFrame);
+    this.fadeFrame = 0;
+  }
+
+  fadeVolumes(trackTarget, ambientTarget, duration) {
+    this.cancelFade();
+    const version = this.fadeVersion;
+    const start = performance.now();
+    const fromTrack = Number.isFinite(this.trackElement.volume) ? this.trackElement.volume : 0;
+    const fromAmbient = Number.isFinite(this.ambientMusic.volume) ? this.ambientMusic.volume : this.ambientVolume;
+    return new Promise(resolve => {
+      const step = timestamp => {
+        if (version !== this.fadeVersion) { resolve(false); return; }
+        const amount = duration <= 0 ? 1 : Math.max(0, Math.min(1, (timestamp - start) / duration));
+        const eased = amount * amount * (3 - 2 * amount);
+        this.trackElement.volume = fromTrack + (trackTarget - fromTrack) * eased;
+        this.ambientMusic.volume = fromAmbient + (ambientTarget - fromAmbient) * eased;
+        if (amount < 1) this.fadeFrame = requestAnimationFrame(step);
+        else { this.fadeFrame = 0; resolve(true); }
+      };
+      if (duration <= 0) step(start);
+      else this.fadeFrame = requestAnimationFrame(step);
+    });
+  }
+}

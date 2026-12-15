@@ -25,7 +25,7 @@ const PASSAGES = [
   { scene: "world-reveal", text: "Y así nació un mundo que no estaba destinado a existir hasta que sus caminos se encontraron." },
   { scene: "world-reveal", text: "Un lugar hecho de dos esencias, dos historias y una conexión que dio origen a algo completamente nuevo. Todavía quedan lugares por descubrir, historias por vivir y recuerdos que algún día formarán parte de este universo." },
   { scene: "world-reveal", text: "Porque este mundo acaba de nacer. Y lo más bonito de todo es que todavía está por escribirse." },
-  { scene: "phase-two-blue", text: "Este universo compartido es una realidad que nació de ambas. Y ahora, una nueva etapa comienza a tomar forma." },
+  { scene: "phase-one-hook", text: "El universo ya nació. Ahora empieza la parte más nuestra de esta historia." },
 ];
 
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
@@ -61,6 +61,16 @@ export class PhaseOneDirector {
     if (!this.started || this.busy) return;
     this.busy = true;
     this.button.disabled = true;
+    const label = this.button.querySelector("span");
+    if (PASSAGES[this.index]?.scene === "origin-explosion") {
+      this.button.dataset.waiting = "true";
+      this.button.setAttribute("aria-label", "Esperando a que la explosión termine");
+      if (label) label.textContent = "La energía está a punto de liberarse…";
+      await this.ambientField.waitForPhaseOneExplosion();
+      delete this.button.dataset.waiting;
+      this.button.removeAttribute("aria-label");
+      if (label) label.textContent = "Continuar";
+    }
     this.caption.classList.add("is-leaving");
     await wait(500);
     if (this.index === PASSAGES.length - 1) {

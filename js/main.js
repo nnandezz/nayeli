@@ -2,6 +2,7 @@ import { AmbientField } from "./ambient-field.js";
 import { ExperienceController } from "./experience-controller.js";
 import { runInitialLoading } from "./loading-sequence.js";
 import { PhaseOneDirector } from "./phase-one-director.js";
+import { PhaseTwoAudio } from "./phase-two-audio.js";
 import { PhaseTwoDirector } from "./phase-two-director.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
@@ -24,6 +25,7 @@ const continueButton = document.querySelector("#continue-button");
 const startButton = document.querySelector("#start-experience");
 const originContinue = document.querySelector("#origin-continue");
 const universeMusic = document.querySelector("#universe-music");
+const phaseTwoTrack = document.querySelector("#phase-two-track");
 const letterScroll = document.querySelector("#letter-scroll");
 const freeIndex = document.querySelector("#free-index");
 const phaseIndex = document.querySelector("#phase-index");
@@ -31,6 +33,9 @@ const reopenLetterButton = document.querySelector("#reopen-letter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ambience = new AmbientField(ambientCanvas, { reducedMotion });
+// Prepare once before any screen can be used. The existing AudioContext stays
+// suspended until a user gesture, so the first button can play its POP.
+ambience.prepareAudio();
 let musicEligible = false;
 let musicStarted = false;
 let musicStarting = false;
@@ -41,7 +46,9 @@ document.addEventListener("click", event => {
   if (musicEligible) startUniverseMusic();
   ambience.playUiPop();
 }, true);
-const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion });
+const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
+void phaseTwoAudio.prepare();
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio });
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const progressStore = new ProgressStore();
 const controller = new ExperienceController({
@@ -67,9 +74,9 @@ const controller = new ExperienceController({
   onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
   onPhaseOneStart: () => { void phaseOne.start(); },
   onPhaseTwoStart: () => {
-    ambience.setLavaPalette("green-pink", reducedMotion ? 0 : 3200);
     phaseTwo.start();
   },
+  onPhaseTwoTransitionStart: () => ambience.startPhaseTwoChapterTransition(),
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
     experienceStage.dataset.phase = phase.id;
@@ -111,7 +118,6 @@ function startUniverseMusic() {
 }
 controller.onWelcomeReached = () => {
   musicEligible = true;
-  ambience.prepareAudio();
   startUniverseMusic();
 };
 if (entryRoute !== "welcome") {
@@ -129,6 +135,3 @@ if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 }
-// Prepare the existing Web Audio graph while the first interactive screen is
-// ready. The context stays suspended until a valid button click resumes it.
-ambience.prepareAudio();
