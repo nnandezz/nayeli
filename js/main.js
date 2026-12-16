@@ -4,6 +4,7 @@ import { runInitialLoading } from "./loading-sequence.js";
 import { PhaseOneDirector } from "./phase-one-director.js";
 import { PhaseTwoAudio } from "./phase-two-audio.js";
 import { PhaseTwoDirector } from "./phase-two-director.js";
+import { PhaseThreeDirector } from "./phase-three-director.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
 
@@ -15,6 +16,7 @@ const welcomeScreen = document.querySelector("#world-welcome-screen");
 const originStoryScreen = document.querySelector("#world-origin-screen");
 const phaseOneScreen = document.querySelector("#phase-one-screen");
 const phaseTwoScreen = document.querySelector("#phase-two-screen");
+const phaseThreeScreen = document.querySelector("#phase-three-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -48,9 +50,19 @@ window.addEventListener("click", event => {
 }, true);
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
 void phaseTwoAudio.prepare();
-const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio });
-const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const progressStore = new ProgressStore();
+const phaseThree = new PhaseThreeDirector({ screen: phaseThreeScreen, progressStore, reducedMotion });
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio, onPhaseThree: async () => {
+  progressStore.markPhaseThreeReached();
+  phaseTwoScreen.hidden = true;
+  phaseTwoScreen.inert = true;
+  phaseThreeScreen.hidden = false;
+  phaseThreeScreen.inert = false;
+  phaseThreeScreen.setAttribute("aria-hidden", "false");
+  root.dataset.state = "phase-three";
+  phaseThree.start();
+} });
+const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const controller = new ExperienceController({
   root,
   invitationScreen,
@@ -132,7 +144,17 @@ controller.onWelcomeReached = () => {
   musicEligible = true;
   startUniverseMusic();
 };
-if (entryRoute !== "welcome") {
+if (entryRoute === "phase-three") {
+  loadingScreen.remove();
+  await controller.presentAfterLoad("phase-two");
+  phaseTwoScreen.hidden = true;
+  phaseTwoScreen.inert = true;
+  phaseThreeScreen.hidden = false;
+  phaseThreeScreen.inert = false;
+  phaseThreeScreen.setAttribute("aria-hidden", "false");
+  root.dataset.state = "phase-three";
+  phaseThree.start({ completed: progressStore.getProgress().phaseThreeCompleted });
+} else if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 } else {

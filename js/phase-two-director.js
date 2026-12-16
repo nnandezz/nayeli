@@ -116,11 +116,12 @@ function node(tag, className, text) {
 }
 
 export class PhaseTwoDirector {
-  constructor({ screen, reducedMotion = false, audio }) {
+  constructor({ screen, reducedMotion = false, audio, onPhaseThree }) {
     this.screen = screen;
     this.world = screen.querySelector("#phase-two-world");
     this.reducedMotion = reducedMotion;
     this.audio = audio;
+    this.onPhaseThree = onPhaseThree;
     this.title = screen.querySelector("#phase-two-title-screen");
     this.announcement = screen.querySelector("#phase-two-announcement");
     this.memory = screen.querySelector("#phase-two-memory");
@@ -147,7 +148,28 @@ export class PhaseTwoDirector {
       else if (button.dataset.phaseTwoAction === "loop-toggle") this.audio.toggleLoop(button.dataset.trackId);
     });
     this.previousButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current - 1); });
-    this.nextButton.addEventListener("click", () => { if (!this.busy) void this.goTo(this.current === MEMORIES.length - 1 ? -1 : this.current + 1); });
+    this.nextButton.addEventListener("click", () => {
+      if (this.busy) return;
+      if (this.current === MEMORIES.length - 1) void this.finishChapter();
+      else void this.goTo(this.current + 1);
+    });
+  }
+
+  async finishChapter() {
+    if (!this.started || this.busy || this.current !== MEMORIES.length - 1) return false;
+    this.busy = true;
+    this.screen.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    await this.stopAudioSafely(1200);
+    const finale = document.createElement("div");
+    finale.className = "phase-two-finale";
+    finale.innerHTML = '<div class="finale-soul finale-soul-rose"></div><div class="finale-soul finale-soul-mint"></div><p>Dos luces distintas. Un mismo horizonte.</p>';
+    this.world.append(finale);
+    await new Promise(resolve => requestAnimationFrame(() => { finale.classList.add("is-active"); resolve(); }));
+    await wait(this.reducedMotion ? 500 : 3600);
+    await this.onPhaseThree?.();
+    finale.remove();
+    this.busy = false;
+    return true;
   }
 
   start() {
@@ -265,7 +287,7 @@ export class PhaseTwoDirector {
 
       this.previousButton.textContent = "Anterior";
       this.previousButton.hidden = index === 0;
-      this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al anuncio" : "Continuar";
+      this.nextButton.textContent = index === MEMORIES.length - 1 ? "Continuar" : "Continuar";
       this.counter.textContent = `Recuerdo ${index + 1} de ${MEMORIES.length}`;
       if (MEMORIES[index]?.kind === "song") {
         // The next source starts only after the current one is fully stopped.
