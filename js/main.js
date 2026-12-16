@@ -51,17 +51,8 @@ window.addEventListener("click", event => {
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
 void phaseTwoAudio.prepare();
 const progressStore = new ProgressStore();
-const phaseThree = new PhaseThreeDirector({ screen: phaseThreeScreen, progressStore, reducedMotion });
-const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio, onPhaseThree: async () => {
-  progressStore.markPhaseThreeReached();
-  phaseTwoScreen.hidden = true;
-  phaseTwoScreen.inert = true;
-  phaseThreeScreen.hidden = false;
-  phaseThreeScreen.inert = false;
-  phaseThreeScreen.setAttribute("aria-hidden", "false");
-  root.dataset.state = "phase-three";
-  phaseThree.start();
-} });
+const phaseThree = new PhaseThreeDirector({ screen: phaseThreeScreen, progressStore, music: document.querySelector("#phase-three-music"), reducedMotion });
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio, onPhaseThree: () => controller.beginPhaseThree() });
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const controller = new ExperienceController({
   root,
@@ -71,6 +62,7 @@ const controller = new ExperienceController({
   originStoryScreen,
   phaseOneScreen,
   phaseTwoScreen,
+  phaseThreeScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -87,6 +79,10 @@ const controller = new ExperienceController({
   onPhaseOneStart: () => { void phaseOne.start(); },
   onPhaseTwoStart: () => {
     phaseTwo.start();
+  },
+  onPhaseThreeStart: options => {
+    phaseThreeScreen.classList.add("is-arriving");
+    phaseThree.start(options);
   },
   onPhaseTwoTransitionStart: () => {
     phaseTwoMusicMode = true;
@@ -146,14 +142,7 @@ controller.onWelcomeReached = () => {
 };
 if (entryRoute === "phase-three") {
   loadingScreen.remove();
-  await controller.presentAfterLoad("phase-two");
-  phaseTwoScreen.hidden = true;
-  phaseTwoScreen.inert = true;
-  phaseThreeScreen.hidden = false;
-  phaseThreeScreen.inert = false;
-  phaseThreeScreen.setAttribute("aria-hidden", "false");
-  root.dataset.state = "phase-three";
-  phaseThree.start({ completed: progressStore.getProgress().phaseThreeCompleted });
+  await controller.presentAfterLoad("phase-three");
 } else if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
