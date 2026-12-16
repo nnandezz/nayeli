@@ -1205,7 +1205,7 @@ body {
 /* Chapter two closes with the paired lights, then yields to the new chapter. */
 .phase-two-finale { position: absolute; z-index: 8; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at center,rgba(244,255,249,.08),rgba(2,7,8,.94) 58%,#020405); opacity: 0; transition: opacity 1400ms ease; }
 .phase-two-finale.is-active { opacity: 1; }
-.finale-memory-dust { position:absolute; inset:0; perspective:700px; }.finale-memory-dust i { position:absolute; left:calc((var(--i)*37 + 8)%100*1%); top:calc((var(--i)*61 + 9)%100*1%); width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px rgba(219,238,255,.9);opacity:0;animation:memory-drift 5s calc(var(--i)*.045s) ease-in forwards; }
+.finale-memory-dust { position:absolute; inset:0; perspective:700px; }.finale-memory-dust i { position:absolute;  width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px rgba(219,238,255,.9);opacity:0;animation:memory-drift 5s calc(var(--i)*.045s) ease-in forwards; }
 .finale-current { position:absolute; left:50%;top:50%;width:70vw;height:34vh;border-radius:50%;opacity:0;filter:blur(20px);mix-blend-mode:screen; }
 .finale-current-rose { background:radial-gradient(ellipse,rgba(248,103,191,.82),rgba(248,103,191,.18) 45%,transparent 72%);animation:current-rose 5.2s .5s ease-in-out forwards; }
 .finale-current-mint { background:radial-gradient(ellipse,rgba(81,239,166,.8),rgba(81,239,166,.18) 45%,transparent 72%);animation:current-mint 5.2s .5s ease-in-out forwards; }
@@ -1220,13 +1220,19 @@ body {
 @keyframes memory-drift { 15%{opacity:1}100%{opacity:0;transform:translate3d(calc(50vw - var(--i)*2vw),calc(50vh - var(--i)*1.5vh),180px) scale(2)} }
 @keyframes current-rose { 15%{opacity:.08;transform:translate(-65%,-60%) rotate(-18deg) scale(.5,1.3)} 52%{opacity:.85;transform:translate(-54%,-50%) rotate(35deg) scale(1.5,.75)} 82%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(.4,.4)} 100%{opacity:0;transform:translate(-50%,-50%) scale(0)} }
 @keyframes current-mint { 15%{opacity:.08;transform:translate(-35%,-40%) rotate(18deg) scale(.5,1.3)} 52%{opacity:.82;transform:translate(-46%,-48%) rotate(-35deg) scale(1.5,.75)} 82%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(.4,.4)} 100%{opacity:0;transform:translate(-50%,-50%) scale(0)} }
-@keyframes finale-impact { 10%{opacity:1;transform:scale(1)} 70%{opacity:.95;transform:scale(1100);box-shadow:0 0 35px 30px white} 100%{opacity:0;transform:scale(1600)} }
+@keyframes finale-impact { 8%{opacity:.86;transform:scale(1)} 42%{opacity:.72;transform:scale(420);box-shadow:0 0 35px 30px rgba(255,255,255,.82)} 100%{opacity:0;transform:scale(900)} }
 @keyframes new-universe { 0%{opacity:0;transform:scale(.3) rotate(-8deg);filter:blur(20px)} 35%{opacity:1;filter:blur(4px)} 100%{opacity:1;transform:scale(.68) rotate(0);filter:blur(0)} }
 @keyframes reveal-phase-three { to{opacity:1;transform:translate(-50%,-50%) scale(1)} }
 @keyframes finale-caption { 25%,75% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-10px); } }
 .phase-three-screen { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: #080c12; opacity: 1; transition: background 2200ms ease, opacity 1800ms ease; }
 .phase-three-screen[hidden] { display: none !important; }
+.phase-three-screen.is-arriving { animation: phase-three-arrival 1800ms cubic-bezier(.2,.7,.2,1) both; }
 .phase-three-sky { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 120%,rgba(76,120,175,.42),transparent 58%),linear-gradient(180deg,#0a101a 0%,#111b27 54%,#142333 100%); }
+.phase-three-screen[data-moment="2"] .phase-three-sky { background:radial-gradient(ellipse at 50% 50%,rgba(80,129,212,.23),transparent 38%),linear-gradient(180deg,#09101d,#111a2b 62%,#09101a); }
+.phase-three-screen[data-moment="3"] .phase-three-sky { background:radial-gradient(ellipse at 50% 45%,rgba(226,154,215,.17),transparent 32%),radial-gradient(ellipse at 60% 100%,rgba(73,116,194,.26),transparent 58%),linear-gradient(150deg,#11101d,#121d2b 65%,#0a1422); }
+.phase-three-screen[data-moment="4"] .phase-three-sky { background:radial-gradient(circle at 50% 50%,rgba(128,157,243,.25),transparent 20%),radial-gradient(ellipse at 50% 120%,rgba(68,125,214,.34),transparent 62%),linear-gradient(180deg,#080e1a,#10192c); }
+.phase-three-screen[data-moment="5"] .phase-three-sky { background:radial-gradient(ellipse at 48% 6%,rgba(190,207,255,.25),transparent 42%),linear-gradient(180deg,#080d19 0%,#11192b 55%,#2a3551 100%); }
+.phase-three-screen[data-moment="6"] .phase-three-sky { background:radial-gradient(ellipse at 50% 52%,rgba(125,164,255,.2),transparent 35%),linear-gradient(180deg,#090e19,#111a2d 68%,#070b13); }
 .phase-three-sky::before,.phase-three-sky::after { position: absolute; inset: -20%; content: ""; background: repeating-radial-gradient(ellipse at 50% 100%,transparent 0 10%,rgba(194,219,245,.075) 10.1% 10.22%,transparent 10.35% 18%); transform: perspective(500px) rotateX(56deg) translateY(18%); animation: phase-three-tide 28s linear infinite; }
 .phase-three-sky::after { opacity: .35; transform: perspective(500px) rotateX(56deg) translateY(18%) scale(1.3); animation-duration: 39s; }
 .phase-three-sky i { position: absolute; width: 3px; aspect-ratio: 1; border-radius: 50%; background: #e8f4ff; box-shadow: 0 0 16px 3px rgba(210,232,255,.65); animation: phase-three-star 5s ease-in-out infinite alternate; }
@@ -1261,6 +1267,7 @@ body {
 .phase-three-progress { margin: 30px 0 0; color: rgba(213,229,245,.4); font-size: 10px; letter-spacing: .2em; }.phase-three-progress span { padding: 0 8px; opacity: .45; }
 .phase-three-screen.is-complete { background: #000; }.phase-three-screen.is-complete .phase-three-sky { animation: final-darkness 4s ease forwards; }.phase-three-screen.is-complete .phase-three-scene { animation: final-copy-out 1.4s .8s ease forwards; }
 @keyframes phase-three-tide { to { background-position: 0 110vh; } } @keyframes phase-three-star { to { opacity: .25; transform: scale(.65); } } @keyframes final-darkness { 0% { opacity: 1; filter: brightness(1); } 100% { opacity: 0; filter: brightness(0); } } @keyframes final-copy-out { to { opacity: 0; filter: blur(12px); transform: translateY(-18px); } }
+@keyframes phase-three-arrival { 0% { opacity:.15; transform:scale(1.12); filter:blur(16px) brightness(1.8); } 100% { opacity:1; transform:scale(1); filter:none; } }
 @media (prefers-reduced-motion: reduce) { .phase-three-sky::before,.phase-three-sky::after,.phase-three-sky i,.finale-soul { animation-duration: .01ms!important; animation-iteration-count: 1!important; } .phase-three-screen,.phase-three-scene,.phase-two-finale { transition-duration: 180ms; } }
 
 @media (max-width: 700px) {
