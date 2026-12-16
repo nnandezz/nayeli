@@ -88,6 +88,11 @@ export class AmbientField {
     this.renderMode = "ambient";
     this.transitionStart = 0;
     this.chapterTransition = null;
+    this.blackHoleTransition = null;
+    this.finaleEnergyTrails = [[], []];
+    this.finaleEnergyParticles = Array.from({ length: this.lowPower ? 48 : 88 }, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, lifetime: 1, size: 1, hue: 0 }));
+    this.finaleParticleCursor = 0;
+    this.finaleParticleLastTime = null;
     this.transitionDuration = reducedMotion ? 2250 : FULL_TRANSITION_DURATION_MS;
     this.battleTrail = [[], []];
     this.battleLastSample = [null, null];
@@ -364,6 +369,7 @@ export class AmbientField {
       const pausedDuration = performance.now() - this.pausedAt;
       if (this.renderMode === "transition") this.transitionStart += pausedDuration;
       if (this.chapterTransition) this.chapterTransition.start += pausedDuration;
+      if (this.blackHoleTransition) this.blackHoleTransition.start += pausedDuration;
       if (this.phaseOneSequence) {
         this.phaseSequenceStart += pausedDuration;
         if (this.phaseEnergyStart !== null) this.phaseEnergyStart += pausedDuration;
@@ -372,16 +378,18 @@ export class AmbientField {
     }
     this.pausedAt = 0;
     this.lastPaint = null;
-    if (this.reducedMotion && (this.renderMode === "transition" || this.chapterTransition)) this.scheduleReducedTransitionFrame();
+    if (this.reducedMotion && (this.renderMode === "transition" || this.chapterTransition || this.blackHoleTransition)) this.scheduleReducedTransitionFrame();
     this.scheduleNextFrame();
   }
 
   scheduleReducedTransitionFrame() {
-    if (!this.visible || this.reducedTransitionFrame || (this.renderMode !== "transition" && !this.chapterTransition)) return;
+    if (!this.visible || this.reducedTransitionFrame || (this.renderMode !== "transition" && !this.chapterTransition && !this.blackHoleTransition)) return;
     this.reducedTransitionFrame = requestAnimationFrame(timestamp => {
       this.reducedTransitionFrame = 0;
       this.paint(timestamp);
-      this.scheduleReducedTransitionFrame();
+      if (this.renderMode === "transition" || this.chapterTransition || (this.blackHoleTransition && this.blackHoleTransition.stage !== "black")) {
+        this.scheduleReducedTransitionFrame();
+      }
     });
   }
 
@@ -471,6 +479,11 @@ export class AmbientField {
     const morphStart = blastEnd + whiteHold;
     const lavaStart = morphStart + morph;
     const ease = value => { const p = Math.max(0, Math.min(1, value)); return p * p * (3 - 2 * p); };
+
+    if (this.blackHoleTransition) {
+      this.paintBlackHoleTransition(timestamp);
+      return;
+    }
 
     if (this.renderMode === "transition" && t >= lavaStart) {
       this.runAudio("enterPhase", "universe");
@@ -605,6 +618,217 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = `rgba(255,255,255,${1 - reveal})`;
     ctx.fillRect(0, 0, w, h);
+  }
+
+  beginBlackHoleTransition() {
+    this.renderMode = "lava";
+    this.paletteMode = "blue";
+    this.paletteTransition = null;
+    this.blackHoleTransition = { stage: "arrival", start: performance.now(), duration: 1 };
+    this.finaleEnergyTrails = [[], []];
+    this.finaleParticleLastTime = null;
+    for (const particle of this.finaleEnergyParticles) particle.active = false;
+    if (this.reducedMotion) this.scheduleReducedTransitionFrame();
+    else this.start();
+    this.paint(performance.now());
+  }
+
+  setBlackHoleTransitionStage(stage, duration = 1) {
+    if (!this.blackHoleTransition) this.beginBlackHoleTransition();
+    this.blackHoleTransition.stage = stage;
+    this.blackHoleTransition.start = performance.now();
+    this.blackHoleTransition.duration = Math.max(1, Number(duration) || 1);
+    if (this.reducedMotion) this.scheduleReducedTransitionFrame();
+  }
+
+  paintBlackHoleTransition(timestamp) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const state = this.blackHoleTransition;
+    if (!ctx || !state || !w || !h) return;
+
+    const elapsed = Math.max(0, timestamp - state.start);
+    const progress = clamp(elapsed / state.duration);
+    const ease = value => { const p = clamp(value); return p * p * (3 - 2 * p); };
+    const eased = ease(progress);
+    const stage = state.stage;
+    const motion = this.reducedMotion ? 0 : timestamp / 1000;
+    let fold = 0;
+    if (stage === "hole-born") fold = .04 + .14 * eased;
+    else if (stage === "absorbing-cards") fold = .18 + .19 * eased;
+    else if (stage === "absorbing-universe") fold = .37 + .48 * eased;
+    else if (stage === "consuming-view") fold = .85 + .15 * eased;
+    else if (stage === "black") fold = 1;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#01020a";
+    ctx.fillRect(0, 0, w, h);
+    if (fold < .998) {
+      const scale = Math.max(.025, 1 - fold * .91);
+      ctx.save();
+      ctx.translate(w * .5, h * .5);
+      ctx.rotate(Math.sin(motion * .32) * fold * .19);
+      ctx.scale(scale * (1 + .035 * fold), scale * (1 - .06 * fold));
+      ctx.translate(-w * .5, -h * .5);
+      this.drawLava(motion, 1 - fold * .18, LAVA_BLUE);
+      ctx.restore();
+      this.drawGravityStreams(timestamp, fold);
+    }
+
+    if (stage === "arrival" || stage === "fusion" || stage === "charge") {
+      this.drawFinaleEnergies(stage, progress, motion, timestamp);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  drawGravityStreams(timestamp, fold) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const motion = this.reducedMotion ? 0 : timestamp / 1000;
+    const cx = w * .5;
+    const cy = h * .5;
+    const count = this.lowPower ? 12 : 22;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineCap = "round";
+    for (let index = 0; index < count; index++) {
+      const angle = index / count * Math.PI * 2 + motion * (.08 + fold * .12);
+      const radius = minSide * (.34 + seededUnit(index, 51) * .52);
+      const bend = Math.sin(motion * .7 + index * 2.4) * minSide * (.018 + fold * .055);
+      const sx = cx + Math.cos(angle) * radius * (w / minSide);
+      const sy = cy + Math.sin(angle) * radius * (h / minSide);
+      const tx = cx + Math.cos(angle + Math.PI * .34) * bend;
+      const ty = cy + Math.sin(angle + Math.PI * .34) * bend;
+      const gradient = ctx.createLinearGradient(sx, sy, cx, cy);
+      const blue = index % 2 ? "80,174,255" : "102,218,255";
+      gradient.addColorStop(0, `rgba(${blue},0)`);
+      gradient.addColorStop(.42, `rgba(${blue},${.06 + fold * .11})`);
+      gradient.addColorStop(.78, `rgba(${index % 2 ? "193,126,255" : "80,225,230"},${.12 + fold * .24})`);
+      gradient.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(tx, ty, cx, cy);
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = minSide * (.002 + fold * .004) * (.6 + seededUnit(index, 52));
+      ctx.shadowColor = index % 2 ? "#75bfff" : "#8ff5ef";
+      ctx.shadowBlur = minSide * (.012 + fold * .022);
+      ctx.stroke();
+    }
+    const lensRadius = minSide * (.08 + fold * .31);
+    const lens = ctx.createRadialGradient(cx, cy, lensRadius * .25, cx, cy, lensRadius);
+    lens.addColorStop(0, "rgba(0,0,0,0)");
+    lens.addColorStop(.58, `rgba(94,187,255,${.06 + fold * .17})`);
+    lens.addColorStop(.78, `rgba(214,157,255,${.04 + fold * .12})`);
+    lens.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lens;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  drawFinaleEnergies(stage, progress, motion, timestamp) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const ease = value => { const p = clamp(value); return p * p * (3 - 2 * p); };
+    const p = ease(progress);
+    let separation = minSide * .09;
+    let radius = minSide * .074;
+    let instability = 0;
+    if (stage === "arrival") separation = 0;
+    if (stage === "fusion") {
+      const fusion = ease(progress);
+      separation = minSide * (.092 * (1 - fusion));
+      radius = minSide * (.074 + .034 * fusion);
+    }
+    if (stage === "charge") {
+      instability = progress;
+      separation = minSide * (.012 + Math.sin(motion * (2.4 + instability * 7)) * .007);
+      radius = minSide * (.108 + .028 * instability + Math.sin(motion * (3 + instability * 8)) * .008);
+    }
+    const y = h * .5 + Math.sin(motion * .63) * minSide * .018;
+    const centers = stage === "arrival"
+      ? [(-radius * 1.8) + (w * .42 + radius * 1.8) * p, w + radius * 1.8 + (w * .58 - (w + radius * 1.8)) * p]
+      : [w * .5 - separation, w * .5 + separation];
+    const colors = [[255, 74, 181], [77, 255, 169]];
+    const delta = this.finaleParticleLastTime === null ? 0 : clamp((timestamp - this.finaleParticleLastTime) / 1000, 0, .05);
+    this.finaleParticleLastTime = timestamp;
+    for (let orb = 0; orb < 2; orb++) {
+      const centerX = centers[orb];
+      const direction = orb === 0 ? 1 : -1;
+      const trail = this.finaleEnergyTrails[orb];
+      trail.push({ x: centerX, y: y + Math.sin(motion * 1.7 + orb) * radius * .2 });
+      if (trail.length > 26) trail.shift();
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.lineCap = "round";
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1];
+        const b = trail[i];
+        const life = i / trail.length;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo((a.x + b.x) * .5 + Math.sin(motion * 3 + i) * radius * .28, (a.y + b.y) * .5, b.x, b.y);
+        ctx.strokeStyle = `rgba(${colors[orb].join(",")},${life * (.08 + instability * .2)})`;
+        ctx.lineWidth = radius * (.05 + life * .3);
+        ctx.shadowBlur = radius * .5;
+        ctx.shadowColor = `rgb(${colors[orb].join(",")})`;
+        ctx.stroke();
+      }
+      ctx.restore();
+      this.drawEnergyAura(centerX, y, radius * (1 + Math.sin(motion * (3.4 + instability * 5) + orb) * (.025 + instability * .11)), motion, orb, colors[orb], .24 + instability * .72, direction, Math.sin(motion + orb) * .16, 1 + instability * .8, instability * 1.6, 1);
+    }
+    const particleCount = this.lowPower ? 1 : 2;
+    for (let n = 0; n < particleCount; n++) {
+      const orb = (this.finaleParticleCursor + n) % 2;
+      const particle = this.finaleEnergyParticles.find(item => !item.active);
+      if (!particle) break;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = minSide * (.12 + Math.random() * (.2 + instability * .42));
+      particle.active = true;
+      particle.x = centers[orb] + Math.cos(angle) * radius * (1 + Math.random() * .28);
+      particle.y = y + Math.sin(angle) * radius * (1 + Math.random() * .28);
+      particle.vx = Math.cos(angle) * speed + (orb ? -1 : 1) * separation * .35;
+      particle.vy = Math.sin(angle) * speed;
+      particle.life = 0;
+      particle.lifetime = .55 + Math.random() * 1.15;
+      particle.size = 1 + Math.random() * minSide * .006;
+      particle.hue = orb;
+    }
+    this.finaleParticleCursor = (this.finaleParticleCursor + particleCount) % 2;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const particle of this.finaleEnergyParticles) {
+      if (!particle.active) continue;
+      particle.life += delta;
+      if (particle.life >= particle.lifetime) { particle.active = false; continue; }
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      const alpha = 1 - particle.life / particle.lifetime;
+      ctx.fillStyle = particle.hue ? `rgba(111,255,188,${alpha})` : `rgba(255,127,207,${alpha})`;
+      ctx.shadowColor = particle.hue ? "#53ffad" : "#ff64bc";
+      ctx.shadowBlur = particle.size * 5;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (instability > 0) {
+      const pulse = .07 + instability * .25;
+      const wave = ctx.createRadialGradient(w * .5, y, radius * .55, w * .5, y, minSide * (.17 + instability * .22));
+      wave.addColorStop(0, `rgba(255,255,255,${pulse * .42})`);
+      wave.addColorStop(.32, `rgba(255,95,190,${pulse})`);
+      wave.addColorStop(.66, `rgba(77,255,169,${pulse * .76})`);
+      wave.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = wave;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
 
   drawLava(motion, strength = 1, palette = null) {

@@ -108,22 +108,18 @@ const MEMORIES = [
 
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
-const FINALE_CARDS = Object.freeze([
-  { glyph: "🚌", className: "bus", x: -104, y: -42, mx: -46, my: -22, rotation: -32, size: 78, flight: 2700 },
-  { glyph: "🧑‍🚀", className: "traveler", x: 98, y: -57, mx: 38, my: -28, rotation: 25, size: 69, flight: 3400 },
-  { glyph: "🪐", className: "planet", x: -90, y: 58, mx: -39, my: 26, rotation: 48, size: 86, flight: 3900 },
-  { glyph: "⏳", className: "hourglass", x: 112, y: 42, mx: 48, my: 20, rotation: -22, size: 62, flight: 2500 },
-  { glyph: "🧑‍🤝‍🧑", className: "duo", x: -43, y: -102, mx: -19, my: -45, rotation: 18, size: 92, flight: 3150 },
-  { glyph: "🪁", className: "kite", x: 51, y: 104, mx: 22, my: 49, rotation: -38, size: 66, flight: 2950 },
-  { glyph: "🌙", className: "moon", x: 105, y: -8, mx: 46, my: -6, rotation: 42, size: 72, flight: 2300 },
-  { glyph: "✨", className: "spark", x: -111, y: 4, mx: -51, my: 8, rotation: -16, size: 58, flight: 3700 },
-  { glyph: "🪟", className: "window", x: 57, y: -107, mx: 27, my: -48, rotation: 34, size: 70, flight: 2800 },
-  { glyph: "🪄", className: "wand", x: -55, y: 105, mx: -24, my: 47, rotation: -28, size: 64, flight: 3300 },
+const FINALE_CARD_PATHS = Object.freeze([
+  { x: -66, y: -31, mx: -34, my: -20, turn: -24, delay: 0, flight: 5400 },
+  { x: 63, y: -49, mx: 29, my: -26, turn: 19, delay: 680, flight: 4700 },
+  { x: -58, y: 39, mx: -26, my: 20, turn: 32, delay: 1280, flight: 5900 },
+  { x: 70, y: 31, mx: 35, my: 17, turn: -17, delay: 420, flight: 5100 },
+  { x: -16, y: -68, mx: -8, my: -33, turn: 14, delay: 1840, flight: 4800 },
+  { x: 22, y: 68, mx: 12, my: 35, turn: -28, delay: 980, flight: 6000 },
+  { x: 68, y: -9, mx: 34, my: -5, turn: 28, delay: 2280, flight: 4550 },
+  { x: -69, y: 3, mx: -33, my: 2, turn: -14, delay: 1580, flight: 5700 },
+  { x: 30, y: -67, mx: 15, my: -33, turn: 23, delay: 2800, flight: 5000 },
+  { x: -34, y: 65, mx: -16, my: 33, turn: -21, delay: 3380, flight: 5300 },
 ]);
-
-const finaleCardMarkup = reducedMotion => FINALE_CARDS.map((card, index) =>
-  `<div class="finale-suction-card finale-suction-card--${card.className}" style="--sx:${card.x}vw;--sy:${card.y}vh;--mx:${card.mx}vw;--my:${card.my}vh;--turn:${card.rotation}deg;--card-size:${card.size}px;--card-duration:${reducedMotion ? Math.round(card.flight * .42) : card.flight}ms;--card-delay:${(index % 4) * 150}ms" aria-hidden="true"><span>${card.glyph}</span></div>`
-).join("");
 
 const finaleStarMarkup = () => Array.from({ length: 42 }, (_, index) => {
   const angle = index * 2.399963229728653;
@@ -152,12 +148,13 @@ function node(tag, className, text) {
 }
 
 export class PhaseTwoDirector {
-  constructor({ screen, reducedMotion = false, audio, sequenceAudio = null }) {
+  constructor({ screen, reducedMotion = false, audio, sequenceAudio = null, ambientField = null }) {
     this.screen = screen;
     this.world = screen.querySelector("#phase-two-world");
     this.reducedMotion = reducedMotion;
     this.audio = audio;
     this.sequenceAudio = sequenceAudio;
+    this.ambientField = ambientField;
     this.title = screen.querySelector("#phase-two-title-screen");
     this.announcement = screen.querySelector("#phase-two-announcement");
     this.memory = screen.querySelector("#phase-two-memory");
@@ -208,8 +205,8 @@ export class PhaseTwoDirector {
     }
 
     const timing = this.reducedMotion
-      ? { arrival: 900, fusion: 360, charge: 560, hole: 340, cardLead: 140, cards: 1800, universe: 850, camera: 1350 }
-      : { arrival: 5600, fusion: 1400, charge: 1650, hole: 760, cardLead: 360, cards: 4500, universe: 2700, camera: 3400 };
+      ? { arrival: 1500, fusion: 900, charge: 1200, hole: 700, cardLead: 350, cards: 2600, universe: 1700, camera: 2100 }
+      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 9200, universe: 9000, camera: 6200 };
     const finale = document.createElement("div");
     finale.className = "phase-two-finale";
     finale.style.setProperty("--orb-arrival-duration", `${timing.arrival}ms`);
@@ -220,60 +217,75 @@ export class PhaseTwoDirector {
     finale.style.setProperty("--universe-fold-duration", `${timing.universe}ms`);
     finale.style.setProperty("--camera-fall-duration", `${timing.camera}ms`);
     finale.innerHTML = `
-      <div class="finale-blue-atmosphere" aria-hidden="true"></div>
       <div class="finale-starfield" aria-hidden="true">${finaleStarMarkup()}</div>
       <div class="finale-orb finale-orb--rose" aria-hidden="true"><i class="finale-orb-flare"></i><i class="finale-orb-ember"></i></div>
       <div class="finale-orb finale-orb--mint" aria-hidden="true"><i class="finale-orb-flare"></i><i class="finale-orb-ember"></i></div>
       <div class="finale-fusion-core" aria-hidden="true"><i class="finale-fusion-ribbon finale-fusion-ribbon--rose"></i><i class="finale-fusion-ribbon finale-fusion-ribbon--mint"></i><i class="finale-fusion-glint"></i></div>
       <div class="finale-explosion" aria-hidden="true"><i class="finale-white-flash"></i><i class="finale-shockwave finale-shockwave--one"></i><i class="finale-shockwave finale-shockwave--two"></i><div class="finale-burst-particles">${finaleBurstMarkup()}</div></div>
-      <div class="finale-black-hole" aria-hidden="true"><i class="finale-accretion-disc"></i><i class="finale-lensing-ring"></i><i class="finale-event-horizon"></i><i class="finale-singularity"></i></div>
-      <div class="finale-suction-cards" aria-hidden="true">${finaleCardMarkup(this.reducedMotion)}</div>
+      <div class="finale-black-hole" aria-hidden="true"><i class="finale-polar-jet finale-polar-jet--top"></i><i class="finale-polar-jet finale-polar-jet--bottom"></i><i class="finale-accretion-disc"></i><i class="finale-accretion-disc finale-accretion-disc--inner"></i><i class="finale-lensing-ring"></i><i class="finale-lensing-ring finale-lensing-ring--outer"></i><i class="finale-event-horizon"></i><i class="finale-singularity"></i></div>
+      <div class="finale-suction-cards" aria-hidden="true"></div>
       <div class="finale-space-warp" aria-hidden="true"></div>
       <div class="finale-gravity-shadow" aria-hidden="true"></div>
       <div class="finale-blackout" aria-hidden="true"></div>
       <h1 class="finale-entry-title" aria-hidden="true">texto de ejemplo</h1>`;
     this.world.append(finale);
+    this.populateFinaleMemoryCards(finale);
+    this.ambientField?.beginBlackHoleTransition?.();
     await new Promise(resolve => requestAnimationFrame(() => { finale.classList.add("is-active"); resolve(); }));
 
     const removeOutgoing = wait(this.reducedMotion ? 450 : 2300).then(() => outgoing?.remove());
+    this.ambientField?.setBlackHoleTransitionStage?.("arrival", timing.arrival);
     this.playCinematicCue("playWhoosh", .38, 1.25);
     await wait(timing.arrival);
 
     finale.classList.add("is-fusing");
+    this.ambientField?.setBlackHoleTransitionStage?.("fusion", timing.fusion);
     this.playCinematicCue("playThud", .35);
     this.playCinematicCue("playWhoosh", .42, 1.35);
     await wait(timing.fusion);
 
     finale.classList.add("is-charging");
+    this.ambientField?.setBlackHoleTransitionStage?.("charge", timing.charge);
     this.playCinematicCue("playWhoosh", .52, 1.55);
     await wait(timing.charge);
 
     // The musical bed and any song are cut synchronously on the exact frame
     // that starts the white impact. This intentionally does not use a fade.
     try { this.audio.cutForFinale(); } catch {}
+    try { this.sequenceAudio?.enterPhase?.("explosion"); } catch {}
     finale.classList.add("is-exploding");
+    this.ambientField?.setBlackHoleTransitionStage?.("explosion", timing.hole);
     this.playCinematicCue("playThud", 1.42);
     this.playCinematicCue("playWhoosh", 1.35, 1.6);
     await wait(timing.hole);
 
     finale.classList.add("is-hole-born");
+    this.ambientField?.setBlackHoleTransitionStage?.("hole-born", timing.hole);
     this.playCinematicCue("playThud", .62);
     await wait(timing.cardLead);
 
     finale.classList.add("is-absorbing-cards");
+    this.ambientField?.setBlackHoleTransitionStage?.("absorbing-cards", timing.cards);
     this.playCinematicCue("playWhoosh", .78, 1.55);
-    await wait(timing.cards + 500);
+    for (let index = 0; index < 10; index++) {
+      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 100 : 760));
+    }
+    await wait(timing.cards + 900);
 
     finale.classList.add("is-absorbing-universe");
+    this.ambientField?.setBlackHoleTransitionStage?.("absorbing-universe", timing.universe);
     this.playCinematicCue("playWhoosh", .88, 1.6);
     await wait(timing.universe);
 
     finale.classList.add("is-consuming-view");
+    this.ambientField?.setBlackHoleTransitionStage?.("consuming-view", timing.camera);
     this.playCinematicCue("playThud", .78);
     this.playCinematicCue("playWhoosh", 1.08, 1.65);
     await wait(timing.camera);
 
     finale.classList.add("is-black-screen");
+    this.ambientField?.setBlackHoleTransitionStage?.("black", 3000);
+    try { this.sequenceAudio?.enterPhase?.("white"); } catch {}
     await wait(3000);
     const entryTitle = finale.querySelector(".finale-entry-title");
     entryTitle?.setAttribute("aria-hidden", "false");
@@ -285,6 +297,38 @@ export class PhaseTwoDirector {
     this.current = MEMORIES.length - 1;
     this.busy = false;
     return true;
+  }
+
+  populateFinaleMemoryCards(finale) {
+    const layer = finale.querySelector(".finale-suction-cards");
+    if (!layer) return;
+    const memories = MEMORIES.filter(memory => memory.kind === "song" || memory.kind === "character");
+    memories.forEach((memory, index) => {
+      const path = FINALE_CARD_PATHS[index];
+      if (!path) return;
+      const card = node("article", `finale-suction-card finale-suction-card--${memory.kind}`);
+      card.style.setProperty("--sx", `${path.x}vw`);
+      card.style.setProperty("--sy", `${path.y}vh`);
+      card.style.setProperty("--mx", `${path.mx}vw`);
+      card.style.setProperty("--my", `${path.my}vh`);
+      card.style.setProperty("--turn", `${path.turn}deg`);
+      card.style.setProperty("--card-duration", `${this.reducedMotion ? Math.round(path.flight * .48) : path.flight}ms`);
+      card.style.setProperty("--card-delay", `${this.reducedMotion ? Math.round(path.delay * .2) : path.delay}ms`);
+      const image = node("img", "finale-suction-image");
+      const track = memory.trackId ? this.audio?.getTrack?.(memory.trackId) : null;
+      image.src = track?.cover || memory.image || "";
+      image.alt = track ? `Portada de ${memory.title}` : (memory.alt || memory.title);
+      image.loading = "eager";
+      image.decoding = "async";
+      image.draggable = false;
+      const copy = node("div", "finale-suction-copy");
+      copy.append(node("h3", "finale-suction-title", memory.title));
+      copy.append(node("p", "finale-suction-credit", memory.artist || memory.subtitle || ""));
+      const excerpt = memory.paragraphs?.[0] || "";
+      copy.append(node("p", "finale-suction-excerpt", excerpt));
+      card.append(image, copy);
+      layer.append(card);
+    });
   }
 
   playCinematicCue(method, intensity, duration) {
