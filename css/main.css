@@ -1280,6 +1280,61 @@ body {
   .experience[data-state="phase-two"] .phase-two-memory.is-leaving-backward { transform: translate3d(calc(-50% + 22vw),-50%,0) scale(.97); }
 }
 
+/* Final de Fase 2: transición reconstruida sobre el canvas azul persistente. */
+.phase-two-finale { background:transparent; }
+.phase-two-finale.is-active { transition-duration:1800ms; }
+.phase-two-finale .finale-blue-atmosphere { display:none; }
+.phase-two-finale .finale-orb,
+.phase-two-finale .finale-fusion-core { display:none; }
+.phase-two-finale.is-exploding { animation:finale-impact-shake 760ms steps(2,end) 3; }
+.phase-two-finale.is-exploding .finale-white-flash { animation:finale-whiteout-long var(--hole-birth-duration) ease-out both; }
+.phase-two-finale.is-exploding .finale-shockwave--one { animation-duration:2300ms; }
+.phase-two-finale.is-exploding .finale-shockwave--two { animation-duration:2600ms; }
+.phase-two-finale.is-exploding .finale-burst-particles i { animation-duration:2200ms; }
+.finale-starfield { opacity:.48; background-size:83px 79px,131px 117px,197px 183px; background-position:17px 31px,74px 11px,43px 91px; transition:opacity 2s ease,transform 4s cubic-bezier(.16,.76,.2,1); }
+.finale-starfield::before,.finale-starfield::after { content:""; position:absolute; inset:-30%; pointer-events:none; background:repeating-conic-gradient(from 6deg at 50% 50%,transparent 0 7.7deg,rgba(168,214,255,.04) 7.9deg 8.08deg,transparent 8.3deg 15deg); filter:blur(1px); opacity:.5; }
+.finale-starfield::after { background:radial-gradient(ellipse at 50% 50%,transparent 0 16%,rgba(97,183,255,.12) 36%,transparent 64%); filter:blur(28px); }
+.finale-black-hole { width:clamp(310px,64vmin,780px); filter:drop-shadow(0 0 44px rgba(83,174,255,.55)) drop-shadow(0 0 105px rgba(0,0,0,.95)); }
+.finale-accretion-disc { inset:-13%; background:conic-gradient(from 8deg,transparent 0 5%,rgba(65,154,255,.1) 9%,#a7ecff 13%,#fff 16%,#ffb2df 20%,#f529a1 25%,rgba(104,45,165,.16) 31%,transparent 38% 47%,rgba(74,188,255,.23) 53%,#c4f7ff 59%,#fff 63%,#ff8fd0 68%,#73ffd1 73%,rgba(29,129,255,.12) 80%,transparent 87%); filter:blur(1.4px) saturate(1.35); box-shadow:0 0 55px rgba(137,206,255,.92),0 0 120px rgba(255,73,186,.5); animation:finale-accretion-spin 8s linear infinite; }
+.finale-accretion-disc--inner { inset:-4%; opacity:.78; background:conic-gradient(from 197deg,transparent 0 11%,rgba(255,255,255,.9) 17%,rgba(78,219,255,.86) 26%,transparent 39% 51%,rgba(255,131,207,.92) 63%,#fff 70%,transparent 84%); filter:blur(3px); animation:finale-accretion-spin 4.7s linear infinite reverse; }
+.finale-lensing-ring { inset:-2%; border-width:3px; border-color:rgba(222,246,255,.94); transform:scaleY(.5); box-shadow:0 0 24px 6px rgba(182,230,255,.94),0 0 66px 18px rgba(98,184,255,.55),0 0 106px 24px rgba(249,84,188,.34); }
+.finale-lensing-ring--outer { inset:-27%; border-width:1px; opacity:.55; border-color:rgba(158,211,255,.75); transform:scaleY(.34) rotate(-13deg); box-shadow:0 0 25px rgba(109,186,255,.65),inset 0 0 25px rgba(247,102,201,.24); }
+.finale-event-horizon { left:24%; top:24%; width:52%; height:52%; border:0; background:radial-gradient(circle at 50% 50%,#000 0 62%,#020208 72%,rgba(0,0,0,.72) 82%,transparent 100%); box-shadow:0 0 46px 16px #000,inset 0 0 42px #000; }
+.finale-singularity { left:31%; top:31%; width:38%; height:38%; box-shadow:0 0 48px 20px #000,0 0 112px 35px rgba(0,0,0,.98); }
+.finale-polar-jet { position:absolute; z-index:0; left:45%; width:10%; height:62%; border-radius:50%; opacity:.58; background:linear-gradient(180deg,transparent,rgba(135,217,255,.1) 12%,rgba(209,245,255,.88) 45%,rgba(112,191,255,.3) 76%,transparent); filter:blur(8px); transform:translateX(-50%) scaleX(.24); }
+.finale-polar-jet--top { bottom:58%; transform-origin:bottom; }
+.finale-polar-jet--bottom { top:58%; transform-origin:top; }
+.phase-two-finale.is-hole-born .finale-polar-jet { animation:finale-jet-pulse 1.4s ease-in-out infinite alternate; }
+.finale-suction-cards { z-index:12; }
+.finale-suction-card { display:block; width:clamp(172px,19vw,286px); aspect-ratio:.77; padding:7px; border-radius:15px; border-color:rgba(221,239,255,.8); background:linear-gradient(145deg,rgba(220,238,255,.3),rgba(36,93,154,.3) 45%,rgba(6,10,26,.88)); box-shadow:inset 0 1px 0 rgba(255,255,255,.74),0 20px 60px rgba(0,0,0,.62),0 0 34px rgba(122,190,255,.4); -webkit-backdrop-filter:blur(11px); backdrop-filter:blur(11px); }
+.finale-suction-card::before { inset:5px; border-color:rgba(220,239,255,.32); border-radius:11px; background:linear-gradient(180deg,rgba(5,12,30,0) 20%,rgba(2,5,16,.91) 53%); }
+.finale-suction-image { position:relative; z-index:0; display:block; width:100%; height:53%; object-fit:cover; object-position:center; border-radius:8px; background:linear-gradient(135deg,#102a50,#18334c 52%,#291737); box-shadow:0 4px 18px rgba(0,0,0,.4); }
+.finale-suction-card--character .finale-suction-image { object-position:center 34%; }
+.finale-suction-copy { position:relative; z-index:1; display:flex; flex-direction:column; gap:4px; padding:8px 7px 4px; color:#fff; }
+.finale-suction-title { margin:0; overflow:hidden; font:600 clamp(12px,1.15vw,16px)/1.2 "SF Pro",sans-serif; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 8px #000; }
+.finale-suction-credit { margin:0; overflow:hidden; color:rgba(222,238,255,.85); font:400 clamp(10px,.88vw,12px)/1.25 "SF Pro",sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+.finale-suction-excerpt { display:-webkit-box; margin:4px 0 0; overflow:hidden; color:rgba(241,246,255,.88); font:400 clamp(9px,.78vw,11px)/1.35 "SF Pro",sans-serif; -webkit-box-orient:vertical; -webkit-line-clamp:3; text-shadow:0 1px 8px #000; }
+.phase-two-finale.is-hole-born .finale-black-hole { filter:drop-shadow(0 0 70px rgba(102,188,255,.78)) drop-shadow(0 0 150px rgba(0,0,0,1)); }
+.phase-two-finale.is-absorbing-universe .finale-starfield { animation:finale-starfall var(--universe-fold-duration) cubic-bezier(.34,.02,.78,.2) both; }
+@keyframes finale-impact-shake { 0%,100% { transform:translate3d(0,0,0); } 20% { transform:translate3d(-5px,3px,0); } 40% { transform:translate3d(4px,-4px,0); } 60% { transform:translate3d(-3px,-2px,0); } 80% { transform:translate3d(5px,2px,0); } }
+@keyframes finale-whiteout-long { 0%,8% { opacity:0; } 15%,45% { opacity:1; } 100% { opacity:0; } }
+@keyframes finale-jet-pulse { to { opacity:.88; filter:blur(13px) brightness(1.5); transform:translateX(-50%) scaleX(.42) scaleY(1.1); } }
+@media (max-width:700px) {
+  .finale-black-hole { width:min(76vmin,92vw); }
+  .finale-suction-card { width:clamp(154px,43vw,224px); border-radius:12px; }
+  .finale-suction-image { height:47%; }
+  .finale-suction-copy { gap:3px; padding:6px 5px 3px; }
+  .finale-suction-title { font-size:clamp(11px,3vw,14px); }
+  .finale-suction-credit { font-size:10px; }
+  .finale-suction-excerpt { font-size:9px; -webkit-line-clamp:2; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .phase-two-finale.is-exploding { animation:none; }
+  .phase-two-finale.is-hole-born .finale-black-hole,
+  .phase-two-finale.is-hole-born .finale-accretion-disc,
+  .phase-two-finale.is-hole-born .finale-polar-jet { animation-duration:12s; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .experience[data-state="phase-two"] .phase-two-memory { transition-duration: 450ms; }
   .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left,
