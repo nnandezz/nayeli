@@ -115,7 +115,7 @@ window.addEventListener("click", event => {
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
 void phaseTwoAudio.prepare();
 const progressStore = new ProgressStore();
-const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio });
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio, sequenceAudio: ambience.sequenceAudio });
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const controller = new ExperienceController({
   root,

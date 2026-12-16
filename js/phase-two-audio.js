@@ -335,6 +335,26 @@ export class PhaseTwoAudio {
     });
   }
 
+  cutForFinale() {
+    // The Fase 2 finale has a deliberate hard-cut beat at the white impact.
+    // Cancel any in-flight fade first so it cannot restore either volume.
+    this.playbackVersion++;
+    this.desiredPlaying = false;
+    this.ambientSuppressed = true;
+    this.cancelFade();
+    this.ambientStartPromise = null;
+    this.ambientFadePromise = null;
+
+    for (const element of [this.trackElement, this.ambientMusic]) {
+      try { element?.pause(); } catch {}
+      try { if (element) element.volume = 0; } catch {}
+      try { if (element) element.currentTime = 0; } catch {}
+    }
+    this.currentTrackId = null;
+    this.updateUi();
+    return true;
+  }
+
   async finishTrack() {
     if (this.loopEnabled) return;
     this.desiredPlaying = false;
