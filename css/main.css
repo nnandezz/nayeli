@@ -1112,6 +1112,18 @@ body {
 .experience[data-state="phase-two"] .phase-two-memory.is-song-change {
   transition-duration: 4000ms, 4000ms, 1800ms;
 }
+.experience[data-state="phase-two"] .phase-two-memory {
+  transform-origin: 50% 50%;
+  isolation: isolate;
+  background-origin: border-box;
+  background-clip: padding-box;
+}
+.experience[data-state="phase-two"] .phase-two-memory-content {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right {
   opacity: 0;
   filter: blur(7px);
@@ -1138,10 +1150,15 @@ body {
   grid-template-columns: minmax(210px,.58fr) minmax(0,1fr);
   grid-template-areas: "image header" "image copy";
   grid-template-rows: max-content max-content;
-  align-content: start;
-  gap: clamp(16px,2.4vw,30px);
+  align-content: center;
+  align-items: start;
+  column-gap: clamp(16px,2.4vw,30px);
+  row-gap: 8px;
 }
-.memory-character .phase-two-memory-header { grid-area: header; grid-column: auto; align-self: start; }
+.memory-character .phase-two-memory-header { grid-area: header; grid-column: auto; align-self: start; min-width: 0; }
+.memory-character .phase-two-memory-header .phase-two-category { margin-bottom: 5px; line-height: 1.2; }
+.memory-character .phase-two-memory-title { font-size: clamp(25px,3.8vw,42px); line-height: 1.05; }
+.memory-character .phase-two-memory-subtitle { margin-top: 4px; }
 .memory-character .phase-two-memory-header .phase-two-category,
 .memory-character .phase-two-memory-title { text-align: left; }
 .memory-character .phase-two-image-wrap {
@@ -1167,6 +1184,7 @@ body {
     grid-template-areas: "header" "image" "copy";
     grid-template-rows: max-content max-content max-content;
     align-content: start;
+    align-items: start;
     gap: 12px;
   }
   .memory-character .phase-two-memory-header { grid-column: 1; grid-row: auto; }
