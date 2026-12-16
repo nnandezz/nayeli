@@ -1046,15 +1046,17 @@ body {
    grid-column suelto, para no crear columnas implícitas.
    ===================================================================== */
 .experience[data-state="phase-two"] .phase-two-memory {
-  transition: transform 2.4s cubic-bezier(.22,1,.36,1), opacity 1.4s ease, filter 1.4s ease;
+  transition: transform 2000ms cubic-bezier(.22,.72,.2,1), opacity 1500ms cubic-bezier(.22,.72,.2,1), filter 1200ms ease;
   will-change: transform, opacity; transform-origin: 50% 50%; isolation: isolate;
 }
-.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right { opacity: .4; transform: translate3d(calc(-50% + 9vw),-50%,0) scale(.98); }
-.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left { opacity: .4; transform: translate3d(calc(-50% - 9vw),-50%,0) scale(.98); }
-.experience[data-state="phase-two"] .phase-two-memory.is-leaving-forward { opacity: 0; transform: translate3d(calc(-50% - 12vw),-50%,0) scale(.97); }
-.experience[data-state="phase-two"] .phase-two-memory.is-leaving-backward { opacity: 0; transform: translate3d(calc(-50% + 12vw),-50%,0) scale(.97); }
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left,
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right { transition-duration: 2400ms, 2400ms, 1200ms; }
+.experience[data-state="phase-two"] .phase-two-memory.is-song-change { transition-duration: 4000ms, 4000ms, 1800ms; }
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right { opacity: 0; filter: blur(7px); transform: translate3d(calc(-50% + 28vw),-50%,0) scale(.96); }
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left { opacity: 0; filter: blur(7px); transform: translate3d(calc(-50% - 28vw),-50%,0) scale(.96); }
+.experience[data-state="phase-two"] .phase-two-memory.is-leaving-forward { opacity: 0; filter: blur(7px); transform: translate3d(calc(-50% - 28vw),-50%,0) scale(.96); }
+.experience[data-state="phase-two"] .phase-two-memory.is-leaving-backward { opacity: 0; filter: blur(7px); transform: translate3d(calc(-50% + 28vw),-50%,0) scale(.96); }
 .experience[data-state="phase-two"] .phase-two-memory.is-leaving { opacity: 0; filter: blur(8px); transform: translate3d(-50%,-48%,0) scale(.98); }
-.experience[data-state="phase-two"] .phase-two-memory.is-song-change { transition-duration: 4s; }
 
 /* Base común de las tarjetas */
 .phase-two-memory-content {
