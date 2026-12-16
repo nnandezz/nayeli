@@ -1,12 +1,13 @@
 export const MEMORY_TRACKS = Object.freeze([
-  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", album: "ACELERÁ - Single", src: "assets/audio/spotify/acelera.mp3", cover: "assets/images/recuerdos/acelera.jpg" },
-  { id: "aire", title: "AIRE", artist: "Lucho RK", album: "AIRE - Single", src: "assets/audio/spotify/aire.mp3", cover: "assets/images/recuerdos/aire.jpg" },
-  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", album: "POR QUÉ SERÁ - Single", src: "assets/audio/spotify/porquesera.mp3", cover: "assets/images/recuerdos/porquesera.jpg" },
-  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", album: "GÁLDAR - Single", src: "assets/audio/spotify/galdar.mp3", cover: "assets/images/recuerdos/galdar.jpg" },
-  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "assets/audio/spotify/columbia.mp3", cover: "assets/images/recuerdos/columbia.jpg" },
+  { id: "acelera", title: "ACELERÁ", artist: "Lucho RK", src: "assets/audio/spotify/acelera.mp3", cover: "assets/images/recuerdos/acelera.jpg" },
+  { id: "aire", title: "AIRE", artist: "Lucho RK", src: "assets/audio/spotify/aire.mp3", cover: "assets/images/recuerdos/aire.jpg" },
+  { id: "porque-sera", title: "POR QUÉ SERÁ", artist: "Lucho RK", src: "assets/audio/spotify/porquesera.mp3", cover: "assets/images/recuerdos/porquesera.jpg" },
+  { id: "galdar", title: "GÁLDAR", artist: "Quevedo", src: "assets/audio/spotify/galdar.mp3", cover: "assets/images/recuerdos/galdar.jpg" },
+  { id: "columbia", title: "COLUMBIA", artist: "Quevedo", src: "assets/audio/spotify/columbia.mp3", cover: "assets/images/recuerdos/columbia.jpg" },
 ]);
 
 const TRACK_FADE_MS = 2000;
+const AMBIENT_FADE_MS = 3000;
 
 const makeNode = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -24,6 +25,8 @@ export class PhaseTwoAudio {
     this.trackVolume = .28;
     this.duckedAmbientVolume = 0;
     this.ambientSuppressed = false;
+    this.ambientStartPromise = null;
+    this.ambientFadePromise = null;
     this.currentTrackId = null;
     this.availability = new Map(MEMORY_TRACKS.map(track => [track.id, "checking"]));
     this.preparation = null;
@@ -63,12 +66,50 @@ export class PhaseTwoAudio {
   getTrack(trackId) { return MEMORY_TRACKS.find(track => track.id === trackId) ?? null; }
   isReady(trackId) { return this.availability.get(trackId) === "ready"; }
 
-  enterMusicSection() {
+  startAmbientFromBeginning(duration = AMBIENT_FADE_MS) {
+    this.ambientSuppressed = false;
+    this.ambientFadePromise = null;
+    this.cancelFade();
+    this.trackElement.pause();
+    this.trackElement.volume = 0;
+    try { this.trackElement.currentTime = 0; } catch {}
+    this.currentTrackId = null;
+    this.desiredPlaying = false;
+    this.ambientMusic.pause();
+    this.ambientMusic.volume = 0;
+    try { this.ambientMusic.currentTime = 0; } catch {}
+    this.ambientStartPromise = null;
+    return this.ensureAmbientPlaying(duration);
+  }
+
+  ensureAmbientPlaying(duration = AMBIENT_FADE_MS) {
+    if (this.ambientSuppressed) return Promise.resolve(false);
+    if (this.ambientStartPromise) return this.ambientStartPromise;
+    if (!this.ambientMusic.paused) return Promise.resolve(true);
+    let attempt;
+    try { attempt = this.ambientMusic.play(); }
+    catch { return Promise.resolve(false); }
+    const operation = Promise.resolve(attempt)
+      .then(() => {
+        if (this.ambientSuppressed) { this.ambientMusic.pause(); return false; }
+        return this.fadeVolumes(0, this.ambientVolume, duration);
+      })
+      .catch(() => false)
+      .finally(() => { if (this.ambientStartPromise === operation) this.ambientStartPromise = null; });
+    this.ambientStartPromise = operation;
+    return operation;
+  }
+
+  enterMusicSection(duration = AMBIENT_FADE_MS) {
+    if (this.ambientSuppressed) return this.ambientFadePromise ?? Promise.resolve(true);
     this.ambientSuppressed = true;
-    return this.fadeVolumes(0, 0, this.reducedMotion ? 250 : 1800).then(() => {
+    const operation = this.fadeVolumes(0, 0, duration).then(() => {
       this.ambientMusic.pause();
+      try { this.ambientMusic.currentTime = 0; } catch {}
       return true;
-    });
+    }).finally(() => { if (this.ambientFadePromise === operation) this.ambientFadePromise = null; });
+    this.ambientFadePromise = operation;
+    return operation;
   }
 
   getAmbientTarget() { return this.ambientSuppressed ? 0 : this.ambientVolume; }
@@ -97,8 +138,6 @@ export class PhaseTwoAudio {
     details.append(makeNode("p", "memory-player-kicker", "RECUERDO MUSICAL"));
     details.append(makeNode("h3", "memory-player-title", track.title));
     details.append(makeNode("p", "memory-player-artist", track.artist));
-    details.append(makeNode("p", "memory-player-album", track.album));
-
     const controls = makeNode("div", "memory-player-controls");
     const playButton = makeNode("button", "memory-player-button");
     playButton.type = "button";

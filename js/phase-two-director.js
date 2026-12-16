@@ -116,12 +116,11 @@ function node(tag, className, text) {
 }
 
 export class PhaseTwoDirector {
-  constructor({ screen, reducedMotion = false, audio, onPhaseThree }) {
+  constructor({ screen, reducedMotion = false, audio }) {
     this.screen = screen;
     this.world = screen.querySelector("#phase-two-world");
     this.reducedMotion = reducedMotion;
     this.audio = audio;
-    this.onPhaseThree = onPhaseThree;
     this.title = screen.querySelector("#phase-two-title-screen");
     this.announcement = screen.querySelector("#phase-two-announcement");
     this.memory = screen.querySelector("#phase-two-memory");
@@ -166,8 +165,8 @@ export class PhaseTwoDirector {
     this.world.append(finale);
     await new Promise(resolve => requestAnimationFrame(() => { finale.classList.add("is-active"); resolve(); }));
     await wait(this.reducedMotion ? 500 : 9200);
-    await this.onPhaseThree?.();
-    finale.remove();
+    // Keep the existing finale visible as the end of the currently approved
+    // experience. The next chapter's transition has not been designed yet.
     this.busy = false;
     return true;
   }
@@ -259,8 +258,14 @@ export class PhaseTwoDirector {
       const songSwap = previousStep === "memory"
         && MEMORIES[previousIndex]?.kind === "song"
         && MEMORIES[index]?.kind === "song";
+      const enteringSongSection = MEMORIES[index]?.kind === "song" && !this.audio.ambientSuppressed;
+      const enteringCharacterSection = index === 6 && MEMORIES[index]?.kind === "character";
       const slideDuration = this.reducedMotion ? 450 : songSwap ? 4000 : 2400;
-      const stopAudio = previousStep === "memory" ? this.stopAudioSafely(2000) : Promise.resolve(true);
+      const stopAudio = previousStep === "memory" && !enteringCharacterSection
+        ? this.stopAudioSafely(2000)
+        : Promise.resolve(true);
+      const ambientFadeOut = enteringSongSection ? this.audio.enterMusicSection(3000) : Promise.resolve(true);
+      const ambientFadeIn = enteringCharacterSection ? this.audio.startAmbientFromBeginning(3000) : Promise.resolve(true);
 
       this.title.hidden = true;
       this.announcement.hidden = true;
@@ -293,10 +298,10 @@ export class PhaseTwoDirector {
         // The next source starts only after the current one is fully stopped.
         // On a song change, that happens at the end of the outgoing fade while
         // the incoming card is completing its lateral movement.
-        void stopAudio.then(() => this.audio.startTrack(MEMORIES[index].trackId)).catch(() => {});
+        void Promise.all([stopAudio, ambientFadeOut]).then(() => this.audio.startTrack(MEMORIES[index].trackId)).catch(() => {});
       }
 
-      await Promise.all([wait(slideDuration), stopAudio]);
+      await Promise.all([wait(slideDuration), stopAudio, ambientFadeOut, ambientFadeIn]);
       outgoing?.remove();
       incoming.classList.remove("is-song-change");
       incoming.inert = false;

@@ -4,7 +4,6 @@ import { runInitialLoading } from "./loading-sequence.js";
 import { PhaseOneDirector } from "./phase-one-director.js";
 import { PhaseTwoAudio } from "./phase-two-audio.js";
 import { PhaseTwoDirector } from "./phase-two-director.js";
-import { PhaseThreeDirector } from "./phase-three-director.js";
 import { ProgressStore } from "./progress-store.js";
 import { STORY_PHASES } from "./phase-registry.js";
 
@@ -16,7 +15,6 @@ const welcomeScreen = document.querySelector("#world-welcome-screen");
 const originStoryScreen = document.querySelector("#world-origin-screen");
 const phaseOneScreen = document.querySelector("#phase-one-screen");
 const phaseTwoScreen = document.querySelector("#phase-two-screen");
-const phaseThreeScreen = document.querySelector("#phase-three-screen");
 const experienceStage = document.querySelector("#experience-stage");
 const ambientCanvas = document.querySelector("#ambient-field");
 const fill = document.querySelector("#progress-fill");
@@ -27,6 +25,7 @@ const continueButton = document.querySelector("#continue-button");
 const startButton = document.querySelector("#start-experience");
 const originContinue = document.querySelector("#origin-continue");
 const universeMusic = document.querySelector("#universe-music");
+const introAmbientMusic = document.querySelector("#intro-ambient-music");
 const phaseTwoTrack = document.querySelector("#phase-two-track");
 const letterScroll = document.querySelector("#letter-scroll");
 const freeIndex = document.querySelector("#free-index");
@@ -42,17 +41,81 @@ let musicEligible = false;
 let musicStarted = false;
 let musicStarting = false;
 let phaseTwoMusicMode = false;
+let introMusicEligible = false;
+let introMusicStarted = false;
+let introMusicStarting = null;
+let introFadeFrame = 0;
+let introFadeVersion = 0;
+const INTRO_MUSIC_VOLUME = .3;
+const INTRO_FADE_IN_MS = 4500;
+const INTRO_FADE_OUT_MS = 3000;
+
+function fadeIntroMusic(target, duration) {
+  if (introFadeFrame) cancelAnimationFrame(introFadeFrame);
+  introFadeFrame = 0;
+  const version = ++introFadeVersion;
+  const from = Number.isFinite(introAmbientMusic.volume) ? introAmbientMusic.volume : 0;
+  const startedAt = performance.now();
+  return new Promise(resolve => {
+    const step = now => {
+      if (version !== introFadeVersion) { resolve(false); return; }
+      const progress = duration <= 0 ? 1 : Math.min(1, Math.max(0, (now - startedAt) / duration));
+      const eased = progress * progress * (3 - 2 * progress);
+      introAmbientMusic.volume = from + (target - from) * eased;
+      if (progress < 1) introFadeFrame = requestAnimationFrame(step);
+      else { introFadeFrame = 0; resolve(true); }
+    };
+    introFadeFrame = requestAnimationFrame(step);
+  });
+}
+
+function startIntroMusic() {
+  if (!introMusicEligible || introMusicStarted) return introMusicStarting || Promise.resolve(false);
+  if (introMusicStarting) return introMusicStarting;
+  introAmbientMusic.volume = 0;
+  const attempt = (async () => {
+    try { await introAmbientMusic.play(); }
+    catch { return false; }
+    if (!introMusicEligible) { introAmbientMusic.pause(); return false; }
+    introMusicStarted = true;
+    void fadeIntroMusic(INTRO_MUSIC_VOLUME, INTRO_FADE_IN_MS);
+    return true;
+  })();
+  introMusicStarting = attempt.finally(() => {
+    if (!introMusicStarted) introMusicStarting = null;
+  });
+  return introMusicStarting;
+}
+
+async function stopIntroMusicForBattle() {
+  introMusicEligible = false;
+  await introMusicStarting;
+  if (!introMusicStarted || introAmbientMusic.paused) {
+    introAmbientMusic.pause();
+    introAmbientMusic.volume = 0;
+    return true;
+  }
+  // The unabridged intro starts the soul battle after the initial blackout
+  // and hold (1.4s), followed by the pink and green arrivals (3.72s).
+  // Keep the approved visual timing intact and begin the 3s fade at that beat.
+  await new Promise(resolve => window.setTimeout(resolve, reducedMotion ? 0 : 5120));
+  await fadeIntroMusic(0, INTRO_FADE_OUT_MS);
+  introAmbientMusic.pause();
+  return true;
+}
+
 window.addEventListener("click", event => {
   const button = event.composedPath().find(node => node?.tagName === "BUTTON" && typeof node.matches === "function") || null;
   if (!button || button.matches(":disabled") || button.getAttribute("aria-disabled") === "true") return;
+  if (introMusicEligible) void startIntroMusic();
+  if (phaseTwoMusicMode) void phaseTwoAudio.ensureAmbientPlaying();
   if (musicEligible && !phaseTwoMusicMode) startUniverseMusic();
   ambience.playUiPop();
 }, true);
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });
 void phaseTwoAudio.prepare();
 const progressStore = new ProgressStore();
-const phaseThree = new PhaseThreeDirector({ screen: phaseThreeScreen, progressStore, music: document.querySelector("#phase-three-music"), reducedMotion });
-const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio, onPhaseThree: () => controller.beginPhaseThree() });
+const phaseTwo = new PhaseTwoDirector({ screen: phaseTwoScreen, reducedMotion, audio: phaseTwoAudio });
 const phaseOne = new PhaseOneDirector({ screen: phaseOneScreen, ambientField: ambience, onPhaseTwoStart: () => controller.beginPhaseTwo() });
 const controller = new ExperienceController({
   root,
@@ -62,7 +125,6 @@ const controller = new ExperienceController({
   originStoryScreen,
   phaseOneScreen,
   phaseTwoScreen,
-  phaseThreeScreen,
   experienceStage,
   freeIndex,
   phaseIndex,
@@ -75,19 +137,15 @@ const controller = new ExperienceController({
   phases: STORY_PHASES,
   onEnvironmentStart: () => ambience.setIntensity(0),
   onExperienceStart: () => ambience.startLavaField(),
-  onWelcomeTransitionStart: () => ambience.startWelcomeTransition(),
+  onWelcomeTransitionStart: () => Promise.all([ambience.startWelcomeTransition(), stopIntroMusicForBattle()]),
   onPhaseOneStart: () => { void phaseOne.start(); },
   onPhaseTwoStart: () => {
     phaseTwo.start();
   },
-  onPhaseThreeStart: options => {
-    phaseThreeScreen.classList.add("is-arriving");
-    phaseThree.start(options);
-  },
   onPhaseTwoTransitionStart: () => {
     phaseTwoMusicMode = true;
     return Promise.all([
-      phaseTwoAudio.enterMusicSection(),
+      phaseTwoAudio.startAmbientFromBeginning(3000),
       ambience.startPhaseTwoChapterTransition(),
     ]);
   },
@@ -95,7 +153,7 @@ const controller = new ExperienceController({
     phaseTwoMusicMode = true;
     ambience.setLavaPalette("blue", 0);
     ambience.paint(performance.now());
-    void phaseTwoAudio.enterMusicSection();
+    return phaseTwoAudio.startAmbientFromBeginning(3000);
   },
   onPhaseChange: (phase, mode) => {
     experienceStage.dataset.mode = mode;
@@ -140,10 +198,9 @@ controller.onWelcomeReached = () => {
   musicEligible = true;
   startUniverseMusic();
 };
-if (entryRoute === "phase-three") {
-  loadingScreen.remove();
-  await controller.presentAfterLoad("phase-three");
-} else if (entryRoute !== "welcome") {
+introMusicEligible = entryRoute === "welcome";
+if (introMusicEligible) void startIntroMusic();
+if (entryRoute !== "welcome") {
   loadingScreen.remove();
   await controller.presentAfterLoad(entryRoute);
 } else {

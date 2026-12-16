@@ -4,8 +4,6 @@ const DEFAULT_PROGRESS = Object.freeze({
   welcomeLetterClosed: false,
   phaseOneReached: false,
   phaseTwoReached: false,
-  phaseThreeReached: false,
-  phaseThreeCompleted: false,
   guidedStoryCompleted: false,
   freeModeUnlocked: false,
 });
@@ -35,8 +33,6 @@ export class ProgressStore {
         welcomeLetterClosed: stored.welcomeLetterClosed === true,
         phaseOneReached: stored.phaseOneReached === true,
         phaseTwoReached: stored.phaseTwoReached === true,
-        phaseThreeReached: stored.phaseThreeReached === true,
-        phaseThreeCompleted: stored.phaseThreeCompleted === true,
         guidedStoryCompleted: stored.guidedStoryCompleted === true,
         freeModeUnlocked: stored.freeModeUnlocked === true && stored.guidedStoryCompleted === true,
       };
@@ -53,7 +49,6 @@ export class ProgressStore {
   getEntryRoute() {
     const progress = this.getProgress();
     if (progress.freeModeUnlocked && progress.guidedStoryCompleted) return "free";
-    if (progress.phaseThreeReached) return "phase-three";
     if (progress.phaseTwoReached) return "phase-two";
     if (progress.phaseOneReached) return "phase-one";
     if (progress.welcomeLetterClosed) return "guided";
@@ -72,14 +67,6 @@ export class ProgressStore {
     return this.save({ ...this.getProgress(), welcomeLetterClosed: true, phaseOneReached: true, phaseTwoReached: true });
   }
 
-  markPhaseThreeReached() {
-    return this.save({ ...this.getProgress(), welcomeLetterClosed: true, phaseOneReached: true, phaseTwoReached: true, phaseThreeReached: true });
-  }
-
-  completePhaseThree() {
-    return this.save({ ...this.getProgress(), welcomeLetterClosed: true, phaseOneReached: true, phaseTwoReached: true, phaseThreeReached: true, phaseThreeCompleted: true });
-  }
-
   completeGuidedStory() {
     return this.save({
       ...this.getProgress(),
@@ -96,8 +83,6 @@ export class ProgressStore {
       welcomeLetterClosed: progress.welcomeLetterClosed === true,
       phaseOneReached: progress.phaseOneReached === true,
       phaseTwoReached: progress.phaseTwoReached === true,
-      phaseThreeReached: progress.phaseThreeReached === true,
-      phaseThreeCompleted: progress.phaseThreeCompleted === true,
       guidedStoryCompleted: progress.guidedStoryCompleted === true,
       freeModeUnlocked: progress.freeModeUnlocked === true && progress.guidedStoryCompleted === true,
     };
