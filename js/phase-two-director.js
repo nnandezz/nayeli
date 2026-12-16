@@ -45,7 +45,8 @@ const MEMORIES = [
     trackId: "columbia"
   },
   {
-    kind: "playlist", layout: "playlist-reveal", indexLabel: "Lista completa",
+    kind: "playlist", layout: "playlist-reveal",
+    title: "¿Te pensabas que solo iban a ser 5 canciones?",
     link: "https://open.spotify.com/playlist/1F5H5UjYqPnmWZVvEDop1D?si=DdvItgSlRN6QHI5dtcmUQQ&utm_source=copy-link&pi=Z2eyY8bYQ_aNg&sci=spotify%3Acard-config%3A7abWKuLoVKs8Jz1EkY1328",
     linkText: "Entra aquí para morirte de amor"
   },
@@ -233,7 +234,10 @@ export class PhaseTwoDirector {
       this.navigation.hidden = false;
       const incoming = this.prepareMemory(index);
       const outgoing = previousStep === "memory" ? this.memory : null;
-      const slideDuration = this.reducedMotion ? 450 : 2000;
+      const songSwap = previousStep === "memory"
+        && MEMORIES[previousIndex]?.kind === "song"
+        && MEMORIES[index]?.kind === "song";
+      const slideDuration = this.reducedMotion ? 450 : songSwap ? 4000 : 2400;
       const stopAudio = previousStep === "memory" ? this.stopAudioSafely(2000) : Promise.resolve(true);
 
       this.title.hidden = true;
@@ -242,6 +246,7 @@ export class PhaseTwoDirector {
       this.memory.removeAttribute("id");
       if (outgoing) {
         outgoing.inert = true;
+        if (songSwap) outgoing.classList.add("is-song-change");
         outgoing.classList.add(direction === "forward" ? "is-leaving-forward" : "is-leaving-backward");
       } else if (active && !active.hidden) {
         active.classList.add("is-leaving");
@@ -250,7 +255,8 @@ export class PhaseTwoDirector {
       incoming.id = "phase-two-memory";
       incoming.hidden = false;
       incoming.inert = true;
-      incoming.classList.remove("is-leaving-forward", "is-leaving-backward", "is-entering-from-left", "is-entering-from-right");
+      incoming.classList.remove("is-leaving-forward", "is-leaving-backward", "is-entering-from-left", "is-entering-from-right", "is-song-change");
+      if (songSwap) incoming.classList.add("is-song-change");
       incoming.classList.add(direction === "forward" ? "is-entering-from-right" : "is-entering-from-left");
       this.world.append(incoming);
       this.memory = incoming;
@@ -261,9 +267,16 @@ export class PhaseTwoDirector {
       this.previousButton.hidden = index === 0;
       this.nextButton.textContent = index === MEMORIES.length - 1 ? "Volver al anuncio" : "Continuar";
       this.counter.textContent = `Recuerdo ${index + 1} de ${MEMORIES.length}`;
+      if (MEMORIES[index]?.kind === "song") {
+        // The next source starts only after the current one is fully stopped.
+        // On a song change, that happens at the end of the outgoing fade while
+        // the incoming card is completing its lateral movement.
+        void stopAudio.then(() => this.audio.startTrack(MEMORIES[index].trackId)).catch(() => {});
+      }
 
       await Promise.all([wait(slideDuration), stopAudio]);
       outgoing?.remove();
+      incoming.classList.remove("is-song-change");
       incoming.inert = false;
       incoming.scrollTop = 0;
       this.step = "memory";
@@ -297,7 +310,6 @@ export class PhaseTwoDirector {
     this.screen.querySelectorAll("button").forEach(button => { button.disabled = false; });
     this.screen.querySelectorAll(".memory-player").forEach(player => this.audio.refreshPlayer(player));
     this.busy = false;
-    if (nextStep === "memory" && MEMORIES[index]?.kind === "song") void this.audio.startTrack(MEMORIES[index].trackId);
     return true;
   }
 
@@ -317,7 +329,7 @@ export class PhaseTwoDirector {
       header.append(node("h2", "phase-two-memory-title", memory.title));
       header.append(node("p", "phase-two-memory-subtitle", memory.subtitle));
     } else {
-      header.append(node("p", "phase-two-category", "LISTA COMPLETA"));
+      header.append(node("h2", "phase-two-memory-title", memory.title));
     }
     content.append(header);
     if (memory.image) {

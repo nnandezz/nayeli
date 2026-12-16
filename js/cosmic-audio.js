@@ -27,8 +27,9 @@ export class CosmicSequenceAudio {
     this.phaseOneVoices = null;
     this.phaseOnePulseVoices = null;
     this.uiPopVoice = null;
-    this.lastUiPopTime = -1;
     this.uiPopPending = false;
+    this.uiPopQueued = false;
+    this.lastUiPopRequestTime = -Infinity;
   }
 
   start({ resume = true } = {}) {
@@ -196,7 +197,32 @@ export class CosmicSequenceAudio {
       const shouldRun = this.wantsVisible;
       if (shouldRun && context.state !== "running") await context.resume();
       else if (!shouldRun && context.state !== "suspended") await context.suspend();
+      if (shouldRun) this.flushQueuedUiPop(context);
     }).catch(() => this.disable());
+  }
+
+  scheduleUiPop(context, allowSuspended = false) {
+    if (context !== this.context || context.state === "closed" || (!allowSuspended && context.state !== "running")) return false;
+    try {
+      const now = this.audioTime();
+      if (!Number.isFinite(now) || !this.master) return false;
+      if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
+      const { oscillator, level } = this.uiPopVoice;
+      oscillator.frequency.cancelScheduledValues(now);
+      oscillator.frequency.setValueAtTime(520, now);
+      oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
+      level.gain.cancelScheduledValues(now);
+      level.gain.setValueAtTime(.0001, now);
+      level.gain.exponentialRampToValueAtTime(.24, now + .01);
+      level.gain.exponentialRampToValueAtTime(.0001, now + .12);
+      return true;
+    } catch { return false; }
+  }
+
+  flushQueuedUiPop(context) {
+    if (!this.uiPopQueued || context !== this.context || context.state !== "running") return;
+    this.uiPopQueued = false;
+    this.scheduleUiPop(context);
   }
 
   connectEffect(source) {
@@ -433,39 +459,30 @@ export class CosmicSequenceAudio {
   }
 
   playUiPop() {
-    // Create the shared graph from the button's trusted click, then keep the
-    // resume request inside that gesture and schedule once the context runs.
+    // Keep using the shared graph. If the context is suspended, schedule the
+    // short envelope during this trusted click before requesting its resume;
+    // this avoids losing the first POP to an asynchronous resume race.
     if (!this.context) this.start({ resume: false });
     const context = this.context;
     if (!context || context.state === "closed" || !this.master) return;
-    const schedulePop = () => {
-      if (context !== this.context || context.state !== "running") return;
-      try {
-        const now = this.audioTime();
-        if (!Number.isFinite(now) || now - this.lastUiPopTime < .085) return;
-        this.lastUiPopTime = now;
-        if (!this.uiPopVoice) this.uiPopVoice = this.createTone(520, "sine");
-        const { oscillator, level } = this.uiPopVoice;
-        oscillator.frequency.cancelScheduledValues(now);
-        oscillator.frequency.setValueAtTime(520, now);
-        oscillator.frequency.exponentialRampToValueAtTime(360, now + .095);
-        level.gain.cancelScheduledValues(now);
-        level.gain.setValueAtTime(.0001, now);
-        level.gain.exponentialRampToValueAtTime(.24, now + .01);
-        level.gain.exponentialRampToValueAtTime(.0001, now + .12);
-      } catch { /* A POP failure must not disable the battle or phase audio graph. */ }
-    };
-
+    const requestTime = performance.now();
+    if (requestTime - this.lastUiPopRequestTime < 110) return;
+    this.lastUiPopRequestTime = requestTime;
     if (context.state === "running") {
-      schedulePop();
+      this.scheduleUiPop(context);
       return;
     }
-    if (this.uiPopPending) return;
+    if (this.uiPopPending) {
+      this.uiPopQueued = true;
+      return;
+    }
+    this.uiPopQueued = false;
+    this.scheduleUiPop(context, true);
     this.uiPopPending = true;
     try {
       this.resumePromise = context.resume()
-        .then(schedulePop)
-        .catch(() => {})
+        .then(() => this.flushQueuedUiPop(context))
+        .catch(() => { this.uiPopQueued = false; })
         .finally(() => { this.uiPopPending = false; });
     } catch {
       this.uiPopPending = false;

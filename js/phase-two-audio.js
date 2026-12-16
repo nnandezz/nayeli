@@ -6,6 +6,8 @@ export const MEMORY_TRACKS = Object.freeze([
   { id: "columbia", title: "COLUMBIA", artist: "Quevedo", album: "Columbia - Single", src: "assets/audio/spotify/columbia.mp3", cover: "assets/images/recuerdos/columbia.jpg" },
 ]);
 
+const TRACK_FADE_MS = 2000;
+
 const makeNode = (tag, className, text) => {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -215,7 +217,7 @@ export class PhaseTwoAudio {
     try { await this.trackElement.play(); }
     catch { if (version === this.playbackVersion) this.clearRejectedPlayback(trackId); return false; }
     if (version !== this.playbackVersion) return false;
-    const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), 5000);
+    const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), TRACK_FADE_MS);
     this.updateUi();
     return faded;
   }
@@ -224,15 +226,17 @@ export class PhaseTwoAudio {
     const version = ++this.playbackVersion;
     this.cancelFade();
     if (this.desiredPlaying) {
+      // This branch is a user resume of the same source, so restore its normal
+      // level immediately and leave currentTime untouched.
+      this.trackElement.volume = this.trackVolume;
       try { await this.trackElement.play(); }
       catch { if (version === this.playbackVersion) this.desiredPlaying = false; this.updateUi(); return false; }
       if (version !== this.playbackVersion) return false;
-      const faded = await this.fadeVolumes(this.trackVolume, this.getAmbientTarget(), 5000);
       this.updateUi();
-      return faded;
+      return true;
     }
     // Pausing is immediate and preserves currentTime. Resume always starts from
-    // this same position, with the existing five-second fade-in.
+    // this same position, without a fade on a normal resume.
     if (version === this.playbackVersion && this.currentTrackId === trackId) {
       this.trackElement.pause();
       this.trackElement.volume = 0;
@@ -277,7 +281,7 @@ export class PhaseTwoAudio {
     this.updateUi();
   }
 
-  stop({ duration = 5000 } = {}) {
+  stop({ duration = TRACK_FADE_MS } = {}) {
     const version = ++this.playbackVersion;
     this.desiredPlaying = false;
     const hasTrack = this.currentTrackId !== null;
