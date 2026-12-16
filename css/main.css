@@ -1105,6 +1105,13 @@ body {
   transition: transform 2000ms cubic-bezier(.22,.72,.2,1), opacity 1500ms cubic-bezier(.22,.72,.2,1), filter 1200ms ease;
   will-change: transform, opacity;
 }
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left,
+.experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right {
+  transition-duration: 2400ms, 2400ms, 1200ms;
+}
+.experience[data-state="phase-two"] .phase-two-memory.is-song-change {
+  transition-duration: 4000ms, 4000ms, 1800ms;
+}
 .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right {
   opacity: 0;
   filter: blur(7px);
@@ -1130,10 +1137,11 @@ body {
 .memory-character .phase-two-memory-content {
   grid-template-columns: minmax(210px,.58fr) minmax(0,1fr);
   grid-template-areas: "image header" "image copy";
-  align-content: center;
+  grid-template-rows: max-content max-content;
+  align-content: start;
   gap: clamp(16px,2.4vw,30px);
 }
-.memory-character .phase-two-memory-header { grid-area: header; grid-column: auto; align-self: end; }
+.memory-character .phase-two-memory-header { grid-area: header; grid-column: auto; align-self: start; }
 .memory-character .phase-two-memory-header .phase-two-category,
 .memory-character .phase-two-memory-title { text-align: left; }
 .memory-character .phase-two-image-wrap {
@@ -1157,6 +1165,7 @@ body {
   .memory-character .phase-two-memory-content {
     grid-template-columns: minmax(0,1fr);
     grid-template-areas: "header" "image" "copy";
+    grid-template-rows: max-content max-content max-content;
     align-content: start;
     gap: 12px;
   }
@@ -1176,4 +1185,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .experience[data-state="phase-two"] .phase-two-memory { transition-duration: 450ms; }
+  .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-left,
+  .experience[data-state="phase-two"] .phase-two-memory.is-entering-from-right { transition-duration: 450ms; }
+  .experience[data-state="phase-two"] .phase-two-memory.is-song-change { transition-duration: 450ms; }
 }
