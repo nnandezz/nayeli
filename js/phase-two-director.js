@@ -162,10 +162,10 @@ export class PhaseTwoDirector {
     await this.stopAudioSafely(1200);
     const finale = document.createElement("div");
     finale.className = "phase-two-finale";
-    finale.innerHTML = '<div class="finale-soul finale-soul-rose"></div><div class="finale-soul finale-soul-mint"></div><p>Dos luces distintas. Un mismo horizonte.</p>';
+    finale.innerHTML = `<div class="finale-memory-dust">${Array.from({ length: 28 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</div><div class="finale-current finale-current-rose"></div><div class="finale-current finale-current-mint"></div><div class="finale-soul finale-soul-rose"></div><div class="finale-soul finale-soul-mint"></div><div class="finale-impact"></div><div class="finale-universe"></div><h2 class="finale-title">UN UNIVERSO PARA DOS</h2><p>Lo que nació al encontrarse ahora puede crear su propio cielo.</p>`;
     this.world.append(finale);
     await new Promise(resolve => requestAnimationFrame(() => { finale.classList.add("is-active"); resolve(); }));
-    await wait(this.reducedMotion ? 500 : 3600);
+    await wait(this.reducedMotion ? 500 : 9200);
     await this.onPhaseThree?.();
     finale.remove();
     this.busy = false;
