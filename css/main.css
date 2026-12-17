@@ -1224,8 +1224,8 @@ body {
 .phase-two-finale.is-absorbing-universe .finale-gravity-shadow { opacity:1; }
 .phase-two-finale.is-absorbing-universe .finale-blue-atmosphere { opacity:.8; filter:blur(40px); transform:scale(.12) rotate(36deg); }
 .phase-two-finale.is-consuming-view .finale-black-hole { animation:finale-camera-fall var(--camera-fall-duration) cubic-bezier(.55,.02,.9,.42) both; }
-.phase-two-finale.is-consuming-view .finale-starfield { animation:finale-starfall var(--camera-fall-duration) cubic-bezier(.45,.02,.88,.38) both; }
-.phase-two-finale.is-consuming-view .finale-space-warp { opacity:.84; transform:scale(2.4); filter:blur(10px); transition:transform var(--camera-fall-duration) cubic-bezier(.45,.02,.88,.38),filter var(--camera-fall-duration) ease,opacity 500ms ease; }
+.phase-two-finale.is-consuming-view .finale-starfield { animation:none !important; transition:none !important; }
+.phase-two-finale.is-consuming-view .finale-space-warp { opacity:.84; transform:scale(2.4); filter:blur(4px); animation:none !important; transition:none !important; }
 .phase-two-finale.is-consuming-view .finale-gravity-shadow { opacity:1; background:radial-gradient(ellipse at 50% 50%,transparent 0 3%,rgba(0,0,0,.38) 42%,#000 110%); }
 .finale-blackout { z-index:20; background:#000; opacity:0; visibility:hidden; transition:opacity 100ms linear; }
 .phase-two-finale.is-black-screen { background:#000; }
@@ -1289,6 +1289,8 @@ body {
 .phase-two-finale.is-exploding { animation:finale-impact-shake 760ms steps(2,end) 3; }
 .phase-two-finale.is-exploding .finale-white-flash { animation:finale-whiteout-long var(--hole-birth-duration) ease-out both; }
 .phase-two-finale.is-black-screen .finale-blackout { transition:none; }
+.phase-two-finale.is-black-screen > :not(.finale-entry-title) { animation:none !important; }
+.phase-two-finale.is-black-screen .finale-black-hole * { animation:none !important; }
 .phase-two-finale.is-exploding .finale-shockwave--one { animation-duration:2300ms; }
 .phase-two-finale.is-exploding .finale-shockwave--two { animation-duration:2600ms; }
 .phase-two-finale.is-exploding .finale-burst-particles i { animation-duration:2200ms; }
@@ -1361,7 +1363,7 @@ body {
 .phase-two-finale.is-consuming-view > :not(.finale-black-hole):not(.finale-blackout):not(.finale-entry-title) { visibility:hidden !important; opacity:0 !important; }
 .phase-two-finale.is-consuming-view .finale-black-hole { z-index:21; }
 .phase-two-finale.is-black-screen .finale-blackout { transition:none; }
-.finale-memory-image { transform-origin:50% 50%; will-change:transform,filter,clip-path; }
+.finale-memory-image { transform-origin:50% 50%; }
 .phase-two-finale.is-absorbing-cards .finale-memory-image { animation-name:finale-memory-infall-v2; }
 @keyframes finale-memory-infall-v2 {
   0% { opacity:0; clip-path:polygon(0 0,100% 0,100% 100%,0 100%); transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) rotateX(0) rotateY(0) scale(.84); filter:none; animation-timing-function:linear; }
@@ -1385,21 +1387,21 @@ body {
 
 /* Solo viajan las diez imágenes originales; las tarjetas y sus copias no se alteran. */
 .finale-suction-cards { z-index:12; perspective:1400px; perspective-origin:50% 50%; }
-.finale-memory-image { position:absolute; left:50%; top:50%; display:block; width:clamp(138px,17vw,258px); max-width:32vw; max-height:35vh; height:auto; object-fit:contain; object-position:center; padding:4px; overflow:visible; border:1px solid rgba(224,241,255,.83); border-radius:12px; background:linear-gradient(145deg,rgba(244,250,255,.24),rgba(40,91,157,.22) 50%,rgba(5,9,24,.82)); box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 14px 42px rgba(0,0,0,.58),0 0 24px rgba(105,187,255,.32); opacity:0; filter:none; image-rendering:auto; backface-visibility:hidden; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) scale(.82); }
-.finale-memory-image--character { max-height:38vh; }
-.phase-two-finale.is-absorbing-cards .finale-memory-image { animation:finale-memory-infall var(--infall-duration) cubic-bezier(.18,.62,.18,1) var(--infall-delay) both; }
+.finale-memory-image { position:absolute; left:50%; top:50%; display:block; width:clamp(72px,9.5vw,138px); max-width:16vw; max-height:22vh; height:auto; object-fit:contain; object-position:center; padding:4px; overflow:visible; border:1px solid rgba(224,241,255,.83); border-radius:12px; background:linear-gradient(145deg,rgba(244,250,255,.24),rgba(40,91,157,.22) 50%,rgba(5,9,24,.82)); box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 14px 42px rgba(0,0,0,.58),0 0 24px rgba(105,187,255,.32); opacity:0; filter:none; image-rendering:auto; backface-visibility:hidden; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) scale(.82); }
+.finale-memory-image--character { max-height:22vh; }
+.phase-two-finale.is-absorbing-cards .finale-memory-image { will-change:transform,opacity; animation:finale-memory-infall var(--infall-duration) cubic-bezier(.18,.62,.18,1) var(--infall-delay) both; }
 @keyframes finale-memory-infall {
   0% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) rotateY(0deg) scale(.8); filter:none; }
   10% { opacity:1; filter:none; }
   34% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--mx),var(--my),0) rotateZ(var(--turn-a)) rotateY(0deg) scale(1); filter:none; }
   54% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--hx),var(--hy),0) rotateZ(var(--turn-b)) rotateX(12deg) rotateY(18deg) scale(.91,1.04); filter:none; }
-  72% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) rotateZ(var(--turn-c)) rotateX(42deg) rotateY(34deg) scale(.78,1.18); filter:blur(.35px) saturate(1.25); box-shadow:0 0 38px rgba(193,225,255,.82),0 0 70px rgba(112,190,255,.5); }
-  88% { opacity:.95; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-d)) rotateX(66deg) rotateY(48deg) scale(.24,1.26); filter:blur(1px) saturate(1.4); }
-  100% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-e)) rotateX(76deg) rotateY(60deg) scale(.015,.42); filter:blur(2px); }
+  72% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) rotateZ(var(--turn-c)) rotateX(42deg) rotateY(34deg) scale(.78,1.18); filter:none; }
+  88% { opacity:.95; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-d)) rotateX(66deg) rotateY(48deg) scale(.24,1.26); filter:none; }
+  100% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-e)) rotateX(76deg) rotateY(60deg) scale(.015,.42); filter:blur(.6px); }
 }
 @media (max-width:700px) {
-  .finale-memory-image { width:clamp(126px,32vw,200px); max-width:41vw; max-height:30vh; padding:3px; border-radius:10px; }
-  .finale-memory-image--character { max-height:33vh; }
+  .finale-memory-image { width:clamp(62px,22vw,112px); max-width:32vw; max-height:19vh; padding:3px; border-radius:10px; }
+  .finale-memory-image--character { max-height:19vh; }
 }
 @media (prefers-reduced-motion:reduce) {
   .phase-two-finale.is-absorbing-cards .finale-memory-image { animation-timing-function:ease-in-out; }
