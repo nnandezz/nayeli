@@ -1348,6 +1348,41 @@ body {
 
 .memory-player-button.is-playing { background:rgba(255,255,255,.16); }
 
+/* Ajustes finales del agujero negro, la materia azul y el infall de recuerdos. */
+.finale-lensing-filters { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
+.finale-space-warp { background:radial-gradient(ellipse 66% 13% at 50% 50%,rgba(83,190,255,.19),transparent 82%),repeating-linear-gradient(117deg,transparent 0 11%,rgba(115,192,255,.045) 11.08% 11.18%,transparent 11.32% 21%),conic-gradient(from 25deg at 50% 50%,rgba(77,148,255,.07),rgba(19,5,35,.1),rgba(37,194,163,.055),rgba(25,4,37,.08),rgba(77,148,255,.07)); }
+.finale-lensing-ring { display:none !important; }
+.finale-black-hole { filter:none !important; }
+.finale-accretion-disc--inner { display:none !important; }
+.finale-accretion-disc { inset:auto; left:-43%; top:34%; width:186%; height:32%; border-radius:50%; background:conic-gradient(from 18deg at 50% 50%,transparent 0 7%,rgba(75,168,255,.38) 11%,#97dcff 16%,#f8fdff 20%,#ffa6d7 27%,#f243ad 34%,rgba(122,76,227,.24) 43%,transparent 49% 56%,rgba(77,211,255,.44) 63%,#e4faff 69%,#fb75c4 76%,rgba(86,247,205,.5) 84%,transparent 92%),linear-gradient(180deg,transparent,rgba(174,227,255,.25) 35%,rgba(255,255,255,.76) 50%,rgba(105,174,255,.26) 67%,transparent); -webkit-mask:none; mask:none; clip-path:ellipse(50% 38% at 50% 50%); filter:blur(1px) saturate(1.35); transform:rotateX(64deg) rotateZ(-11deg); box-shadow:0 0 24px rgba(123,196,255,.68),0 0 42px rgba(246,90,189,.32); }
+.phase-two-finale.is-hole-born .finale-accretion-disc { animation:finale-accretion-spin 7.4s linear infinite; }
+.phase-two-finale.is-hole-born .finale-black-hole { filter:none; }
+.phase-two-finale.is-consuming-view { background:#000; }
+.phase-two-finale.is-consuming-view > :not(.finale-black-hole):not(.finale-blackout):not(.finale-entry-title) { visibility:hidden !important; opacity:0 !important; }
+.phase-two-finale.is-consuming-view .finale-black-hole { z-index:21; }
+.phase-two-finale.is-black-screen .finale-blackout { transition:none; }
+.finale-memory-image { transform-origin:50% 50%; will-change:transform,filter,clip-path; }
+.phase-two-finale.is-absorbing-cards .finale-memory-image { animation-name:finale-memory-infall-v2; }
+@keyframes finale-memory-infall-v2 {
+  0% { opacity:0; clip-path:polygon(0 0,100% 0,100% 100%,0 100%); transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) rotateX(0) rotateY(0) scale(.84); filter:none; animation-timing-function:linear; }
+  7% { opacity:1; animation-timing-function:cubic-bezier(.16,.18,.4,.7); }
+  25% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--mx),var(--my),0) rotateZ(var(--turn-a)) rotateX(7deg) rotateY(4deg) scale(1); clip-path:polygon(0 0,100% 0,100% 100%,0 100%); filter:none; animation-timing-function:cubic-bezier(.42,.12,.76,.82); }
+  44% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--hx),var(--hy),0) rotateZ(var(--turn-b)) rotateX(18deg) rotateY(22deg) skewX(5deg) scale(.93,1.04); clip-path:polygon(4% 0,100% 6%,94% 100%,0 91%); filter:url(#finale-gravity-lens-soft); animation-timing-function:cubic-bezier(.48,.04,.86,.54); }
+  62% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--ox),var(--oy),0) rotateZ(var(--turn-c)) rotateX(38deg) rotateY(34deg) skewX(11deg) scale(.78,1.2); clip-path:polygon(18% 0,91% 5%,100% 78%,29% 100%,0 61%); filter:url(#finale-gravity-lens-mid); animation-timing-function:cubic-bezier(.58,.01,.9,.42); box-shadow:0 0 36px rgba(193,225,255,.8),0 0 68px rgba(112,190,255,.46); }
+  78% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) rotateZ(var(--turn-d)) rotateX(58deg) rotateY(48deg) skewX(18deg) scale(.56,1.32); clip-path:polygon(28% 0,100% 21%,79% 100%,9% 79%,0 40%); filter:url(#finale-gravity-lens-strong); animation-timing-function:cubic-bezier(.66,0,.98,.46); }
+  91% { opacity:.9; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-e)) rotateX(74deg) rotateY(63deg) skewX(23deg) scale(.16,1.42); clip-path:polygon(44% 0,100% 34%,66% 100%,0 74%); filter:url(#finale-gravity-lens-strong) blur(.4px); animation-timing-function:cubic-bezier(.72,0,1,.62); }
+  100% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-e)) rotateX(82deg) rotateY(72deg) scale(.015,.5); clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); filter:url(#finale-gravity-lens-strong) blur(1.2px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .phase-two-finale.is-absorbing-cards .finale-memory-image { animation-name:finale-memory-infall-reduced-v2; will-change:opacity,transform; }
+}
+@keyframes finale-memory-infall-reduced-v2 {
+  0% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) scale(.9); filter:none; }
+  18% { opacity:1; }
+  78% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) scale(.72); filter:none; }
+  100% { opacity:0; transform:translate3d(-50%,-50%,0) scale(.08); filter:blur(.5px); }
+}
+
 /* Solo viajan las diez imágenes originales; las tarjetas y sus copias no se alteran. */
 .finale-suction-cards { z-index:12; perspective:1400px; perspective-origin:50% 50%; }
 .finale-memory-image { position:absolute; left:50%; top:50%; display:block; width:clamp(138px,17vw,258px); max-width:32vw; max-height:35vh; height:auto; object-fit:contain; object-position:center; padding:4px; overflow:visible; border:1px solid rgba(224,241,255,.83); border-radius:12px; background:linear-gradient(145deg,rgba(244,250,255,.24),rgba(40,91,157,.22) 50%,rgba(5,9,24,.82)); box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 14px 42px rgba(0,0,0,.58),0 0 24px rgba(105,187,255,.32); opacity:0; filter:none; image-rendering:auto; backface-visibility:hidden; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) scale(.82); }
