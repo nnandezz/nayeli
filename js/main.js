@@ -110,6 +110,7 @@ window.addEventListener("click", event => {
   if (introMusicEligible) void startIntroMusic();
   if (phaseTwoMusicMode) void phaseTwoAudio.ensureAmbientPlaying();
   if (musicEligible && !phaseTwoMusicMode) startUniverseMusic();
+  if (phaseTwo?.shouldSuppressUiPop(button)) return;
   ambience.playUiPop();
 }, true);
 const phaseTwoAudio = new PhaseTwoAudio({ trackElement: phaseTwoTrack, ambientMusic: universeMusic, reducedMotion });

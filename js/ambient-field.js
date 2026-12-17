@@ -638,6 +638,15 @@ export class AmbientField {
     this.blackHoleTransition.stage = stage;
     this.blackHoleTransition.start = performance.now();
     this.blackHoleTransition.duration = Math.max(1, Number(duration) || 1);
+    if (stage === "consuming-view" || stage === "black") {
+      this.paint(performance.now());
+      this.running = false;
+      if (this.frame) cancelAnimationFrame(this.frame);
+      if (this.reducedTransitionFrame) cancelAnimationFrame(this.reducedTransitionFrame);
+      this.frame = 0;
+      this.reducedTransitionFrame = 0;
+      return;
+    }
     if (this.reducedMotion) this.scheduleReducedTransitionFrame();
   }
 
@@ -645,7 +654,6 @@ export class AmbientField {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
-    const minSide = Math.min(w, h);
     const state = this.blackHoleTransition;
     if (!ctx || !state || !w || !h) return;
 
@@ -655,24 +663,25 @@ export class AmbientField {
     const eased = ease(progress);
     const stage = state.stage;
     const motion = this.reducedMotion ? 0 : timestamp / 1000;
-    let fold = 0;
-    if (stage === "hole-born") fold = .04 + .14 * eased;
-    else if (stage === "absorbing-cards") fold = .18 + .19 * eased;
-    else if (stage === "absorbing-universe") fold = .37 + .48 * eased;
-    else if (stage === "consuming-view") fold = .85 + .15 * eased;
-    else if (stage === "black") fold = 1;
+
+    if (stage === "consuming-view" || stage === "black") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#01020a";
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
 
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#01020a";
     ctx.fillRect(0, 0, w, h);
-    if (stage !== "black") {
-      if (fold > .06) {
-        const absorption = clamp((fold - .02) / .98);
-        this.drawBlueSurfaceAbsorption(timestamp, absorption);
-        this.drawGravityStreams(timestamp, fold);
-      } else {
-        this.drawLava(motion, 1, LAVA_BLUE);
-      }
+    if (stage === "absorbing-universe") {
+      this.drawBlueSurfaceAbsorption(timestamp, eased);
+      this.drawGravityStreams(timestamp, eased);
+    } else {
+      // The blue world remains intact while the ten memories fall inward.
+      // Only its liquid texture ripples; the viewport and canvas stay fixed.
+      const agitation = stage === "absorbing-cards" ? .7 + eased * .35 : 0;
+      this.drawLava(motion, 1, LAVA_BLUE, agitation);
     }
 
     if (stage === "arrival" || stage === "fusion" || stage === "charge") {
@@ -691,7 +700,7 @@ export class AmbientField {
     const motion = this.reducedMotion ? 0 : timestamp / 1000;
     const cx = w * .5;
     const cy = h * .5;
-    const count = this.lowPower ? 12 : 22;
+    const count = this.lowPower ? 8 : 14;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     ctx.lineCap = "round";
@@ -740,7 +749,10 @@ export class AmbientField {
     const p = clamp(progress);
     const minSide = Math.min(w, h);
     const vertices = this.lowPower ? 64 : 96;
-    const radius = diagonal * (.62 * (1 - p) + .018);
+    // Keep the liquid mask beyond the farthest corner at progress zero.
+    // The old .62×diagonal radius, combined with the wave troughs, exposed
+    // rectangular blue remnants along the lower viewport corners.
+    const radius = diagonal * (.86 * (1 - p) + .006);
     const alpha = p > .9 ? 1 - clamp((p - .9) / .1) : 1;
 
     // The empty space is revealed as the blue lava itself retracts into the
@@ -780,7 +792,7 @@ export class AmbientField {
       ctx.globalCompositeOperation = "screen";
       ctx.globalAlpha = alpha;
       ctx.lineCap = "round";
-      const streams = this.lowPower ? 12 : 20;
+      const streams = this.lowPower ? 8 : 12;
       const currentRadius = Math.max(minSide * .02, radius * .9);
       for (let index = 0; index < streams; index++) {
         const seed = seededUnit(index, 91);
@@ -994,7 +1006,7 @@ export class AmbientField {
     }
   }
 
-  drawLava(motion, strength = 1, palette = null) {
+  drawLava(motion, strength = 1, palette = null, textureWobble = 0) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
@@ -1012,14 +1024,14 @@ export class AmbientField {
     ctx.globalCompositeOperation = "screen";
     for (let i = 0; i < colors.length; i++) {
       const phase = motion * (.12 + (i % 3) * .035) + i * 1.71;
-      const x = (.5 + Math.sin(phase * .73 + i) * .33 + Math.sin(phase * .31) * .12) * w;
-      const y = (.5 + Math.cos(phase * .61 + i * .8) * .31 + Math.sin(phase * .27) * .13) * h;
-      const swell = 1 + Math.sin(phase * .8 + i) * .22;
+      const x = (.5 + Math.sin(phase * .73 + i) * .33 + Math.sin(phase * .31) * .12 + Math.sin(motion * 3.2 + i * 1.7) * .006 * textureWobble) * w;
+      const y = (.5 + Math.cos(phase * .61 + i * .8) * .31 + Math.sin(phase * .27) * .13 + Math.cos(motion * 2.8 + i * 1.3) * .006 * textureWobble) * h;
+      const swell = 1 + Math.sin(phase * .8 + i) * .22 + Math.sin(motion * 3.6 + i * 2.1) * .018 * textureWobble;
       const radius = minSide * (.6 + (i % 3) * .16) * swell;
       const [r, g, b] = colors[i];
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(Math.sin(phase * .45) * .8);
+      ctx.rotate(Math.sin(phase * .45) * .8 + Math.sin(motion * 3.1 + i) * .012 * textureWobble);
       ctx.scale(1.05 + Math.sin(phase * .5) * .26, .62 + Math.cos(phase * .38) * .2);
       const gradient = ctx.createRadialGradient(0, 0, radius * .02, 0, 0, radius);
       gradient.addColorStop(0, `rgba(${r},${g},${b},${.82 * strength})`);

@@ -109,16 +109,16 @@ const MEMORIES = [
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 const FINALE_IMAGE_PATHS = Object.freeze([
-  { x: -68, y: -32, mx: -33, my: -19, turn: -24, delay: 0, flight: 5800 },
-  { x: 66, y: -48, mx: 31, my: -24, turn: 19, delay: 850, flight: 6200 },
-  { x: -61, y: 38, mx: -29, my: 18, turn: 32, delay: 1700, flight: 5600 },
-  { x: 69, y: 30, mx: 35, my: 15, turn: -17, delay: 2550, flight: 6500 },
-  { x: -14, y: -69, mx: -7, my: -34, turn: 14, delay: 3400, flight: 6000 },
-  { x: 23, y: 68, mx: 12, my: 34, turn: -28, delay: 4250, flight: 6700 },
-  { x: 68, y: -8, mx: 34, my: -4, turn: 28, delay: 5100, flight: 5700 },
-  { x: -69, y: 4, mx: -34, my: 2, turn: -14, delay: 5950, flight: 6800 },
-  { x: 29, y: -68, mx: 14, my: -34, turn: 23, delay: 6800, flight: 6300 },
-  { x: -35, y: 66, mx: -17, my: 33, turn: -21, delay: 7650, flight: 7200 },
+  { x: -68, y: -32, mx: -33, my: -19, turn: -24, delay: 0, flight: 2800 },
+  { x: 66, y: -48, mx: 31, my: -24, turn: 19, delay: 620, flight: 3000 },
+  { x: -61, y: 38, mx: -29, my: 18, turn: 32, delay: 1240, flight: 2700 },
+  { x: 69, y: 30, mx: 35, my: 15, turn: -17, delay: 1860, flight: 3100 },
+  { x: -14, y: -69, mx: -7, my: -34, turn: 14, delay: 2480, flight: 2850 },
+  { x: 23, y: 68, mx: 12, my: 34, turn: -28, delay: 3100, flight: 3050 },
+  { x: 68, y: -8, mx: 34, my: -4, turn: 28, delay: 3720, flight: 2750 },
+  { x: -69, y: 4, mx: -34, my: 2, turn: -14, delay: 4340, flight: 3000 },
+  { x: 29, y: -68, mx: 14, my: -34, turn: 23, delay: 4960, flight: 2900 },
+  { x: -35, y: 66, mx: -17, my: 33, turn: -21, delay: 5580, flight: 3100 },
 ]);
 
 const finaleStarMarkup = () => Array.from({ length: 42 }, (_, index) => {
@@ -188,6 +188,13 @@ export class PhaseTwoDirector {
     });
   }
 
+  shouldSuppressUiPop(button) {
+    return button === this.nextButton
+      && this.started
+      && !this.busy
+      && this.current === MEMORIES.length - 1;
+  }
+
   async finishChapter() {
     if (!this.started || this.busy || this.current !== MEMORIES.length - 1) return false;
     this.busy = true;
@@ -206,7 +213,7 @@ export class PhaseTwoDirector {
 
     const timing = this.reducedMotion
       ? { arrival: 1500, fusion: 900, charge: 1200, hole: 700, cardLead: 350, cards: 4200, universe: 1700, camera: 2100 }
-      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 18_000, universe: 9000, camera: 6200 };
+      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 9000, universe: 9000, camera: 6200 };
     const finale = document.createElement("div");
     finale.className = "phase-two-finale";
     finale.style.setProperty("--orb-arrival-duration", `${timing.arrival}ms`);
@@ -274,10 +281,18 @@ export class PhaseTwoDirector {
     finale.classList.add("is-absorbing-cards");
     this.ambientField?.setBlackHoleTransitionStage?.("absorbing-cards", timing.cards);
     this.playCinematicCue("playWhoosh", .78, 1.55);
-    for (let index = 0; index < 10; index++) {
-      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 520 : 850));
+    const imageTimeScale = this.reducedMotion ? .42 : 1;
+    const imageWhooshDuration = this.reducedMotion ? .34 : .48;
+    for (const [index, path] of FINALE_IMAGE_PATHS.entries()) {
+      const delay = Math.round(path.delay * imageTimeScale);
+      const flight = Math.round(path.flight * imageTimeScale);
+      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, imageWhooshDuration), delay);
+      window.setTimeout(() => this.playCinematicCue("playWhoosh", .2 + (index % 3) * .04, imageWhooshDuration), delay + Math.round(flight * .88));
     }
-    await wait(timing.cards + 900);
+    await wait(timing.cards + 160);
+    // Release the temporary compositor hints as soon as the last image has
+    // vanished; the empty layer remains hidden until the camera is consumed.
+    finale.classList.remove("is-absorbing-cards");
 
     finale.classList.add("is-absorbing-universe");
     this.ambientField?.setBlackHoleTransitionStage?.("absorbing-universe", timing.universe);
@@ -335,8 +350,8 @@ export class PhaseTwoDirector {
       image.style.setProperty("--turn-c", `${path.turn * 1.7}deg`);
       image.style.setProperty("--turn-d", `${path.turn * 2.4}deg`);
       image.style.setProperty("--turn-e", `${path.turn * 3}deg`);
-      image.style.setProperty("--infall-duration", `${this.reducedMotion ? Math.round(path.flight * .27) : path.flight}ms`);
-      image.style.setProperty("--infall-delay", `${this.reducedMotion ? Math.round(path.delay * .12) : path.delay}ms`);
+      image.style.setProperty("--infall-duration", `${Math.round(path.flight * (this.reducedMotion ? .42 : 1))}ms`);
+      image.style.setProperty("--infall-delay", `${Math.round(path.delay * (this.reducedMotion ? .42 : 1))}ms`);
       const track = memory.trackId ? this.audio?.getTrack?.(memory.trackId) : null;
       image.src = track?.cover || memory.image || "";
       image.alt = track ? `Portada de ${memory.title}` : (memory.alt || memory.title);
