@@ -1248,7 +1248,7 @@ body {
 @keyframes finale-whiteout { 0% { opacity:0; } 11% { opacity:1; } 34% { opacity:1; } 100% { opacity:0; } }
 @keyframes finale-shockwave { 0% { opacity:0; transform:translate(-50%,-50%) scale(.08); } 12% { opacity:.96; } 100% { opacity:0; transform:translate(-50%,-50%) scale(19); } }
 @keyframes finale-burst { 0% { opacity:0; transform:translate(-50%,-50%) translate3d(0,0,0) scale(.5); } 12% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-50%) translate3d(var(--dx),var(--dy),0) scale(0); } }
-@keyframes finale-hole-birth { 0% { opacity:0; transform:translate3d(-50%,-50%,0) scale(.08) rotate(-16deg); } 56% { opacity:1; transform:translate3d(-50%,-50%,0) scale(1.12) rotate(5deg); } 100% { opacity:1; transform:translate3d(-50%,-50%,0) scale(1) rotate(0); } }
+@keyframes finale-hole-birth { 0% { opacity:1; transform:translate3d(-50%,-50%,0) scale(.66) rotate(-16deg); } 56% { opacity:1; transform:translate3d(-50%,-50%,0) scale(1.12) rotate(5deg); } 100% { opacity:1; transform:translate3d(-50%,-50%,0) scale(1) rotate(0); } }
 @keyframes finale-accretion-spin { to { transform:rotateX(69deg) rotateZ(346deg); } }
 @keyframes finale-card-infall { 0% { opacity:0; transform:translate3d(var(--sx),var(--sy),0) rotate(var(--turn)) scale(.72); filter:blur(0); } 12% { opacity:1; } 49% { opacity:1; transform:translate3d(var(--mx),var(--my),0) rotate(0deg) scale(.9); } 78% { opacity:.94; } 100% { opacity:0; transform:translate3d(0,0,0) rotate(0deg) scale(.025); filter:blur(9px); } }
 @keyframes finale-space-fold { 0% { opacity:0; transform:scale(1.08) rotate(0); filter:blur(3px); } 24% { opacity:.88; } 70% { opacity:.8; transform:scale(.56) rotate(32deg); filter:blur(16px); } 100% { opacity:0; transform:scale(.06) rotate(84deg); filter:blur(30px); } }
@@ -1288,6 +1288,7 @@ body {
 .phase-two-finale .finale-fusion-core { display:none; }
 .phase-two-finale.is-exploding { animation:finale-impact-shake 760ms steps(2,end) 3; }
 .phase-two-finale.is-exploding .finale-white-flash { animation:finale-whiteout-long var(--hole-birth-duration) ease-out both; }
+.phase-two-finale.is-black-screen .finale-blackout { transition:none; }
 .phase-two-finale.is-exploding .finale-shockwave--one { animation-duration:2300ms; }
 .phase-two-finale.is-exploding .finale-shockwave--two { animation-duration:2600ms; }
 .phase-two-finale.is-exploding .finale-burst-particles i { animation-duration:2200ms; }
@@ -1346,3 +1347,32 @@ body {
 .memory-player-button-label { margin-left:6px; }
 
 .memory-player-button.is-playing { background:rgba(255,255,255,.16); }
+
+/* Solo viajan las diez imágenes originales; las tarjetas y sus copias no se alteran. */
+.finale-suction-cards { z-index:12; perspective:1400px; perspective-origin:50% 50%; }
+.finale-memory-image { position:absolute; left:50%; top:50%; display:block; width:clamp(138px,17vw,258px); max-width:32vw; max-height:35vh; height:auto; object-fit:contain; object-position:center; padding:4px; overflow:visible; border:1px solid rgba(224,241,255,.83); border-radius:12px; background:linear-gradient(145deg,rgba(244,250,255,.24),rgba(40,91,157,.22) 50%,rgba(5,9,24,.82)); box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 14px 42px rgba(0,0,0,.58),0 0 24px rgba(105,187,255,.32); opacity:0; filter:none; image-rendering:auto; backface-visibility:hidden; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) scale(.82); }
+.finale-memory-image--character { max-height:38vh; }
+.phase-two-finale.is-absorbing-cards .finale-memory-image { animation:finale-memory-infall var(--infall-duration) cubic-bezier(.18,.62,.18,1) var(--infall-delay) both; }
+@keyframes finale-memory-infall {
+  0% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) rotateZ(var(--turn)) rotateY(0deg) scale(.8); filter:none; }
+  10% { opacity:1; filter:none; }
+  34% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--mx),var(--my),0) rotateZ(var(--turn-a)) rotateY(0deg) scale(1); filter:none; }
+  54% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--hx),var(--hy),0) rotateZ(var(--turn-b)) rotateX(12deg) rotateY(18deg) scale(.91,1.04); filter:none; }
+  72% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) rotateZ(var(--turn-c)) rotateX(42deg) rotateY(34deg) scale(.78,1.18); filter:blur(.35px) saturate(1.25); box-shadow:0 0 38px rgba(193,225,255,.82),0 0 70px rgba(112,190,255,.5); }
+  88% { opacity:.95; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-d)) rotateX(66deg) rotateY(48deg) scale(.24,1.26); filter:blur(1px) saturate(1.4); }
+  100% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(0,0,0) rotateZ(var(--turn-e)) rotateX(76deg) rotateY(60deg) scale(.015,.42); filter:blur(2px); }
+}
+@media (max-width:700px) {
+  .finale-memory-image { width:clamp(126px,32vw,200px); max-width:41vw; max-height:30vh; padding:3px; border-radius:10px; }
+  .finale-memory-image--character { max-height:33vh; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .phase-two-finale.is-absorbing-cards .finale-memory-image { animation-timing-function:ease-in-out; }
+  .phase-two-finale.is-absorbing-cards .finale-memory-image { animation-name:finale-memory-infall-reduced; }
+}
+@keyframes finale-memory-infall-reduced {
+  0% { opacity:0; transform:translate3d(-50%,-50%,0) translate3d(var(--sx),var(--sy),0) scale(.9); }
+  18% { opacity:1; filter:none; }
+  82% { opacity:1; transform:translate3d(-50%,-50%,0) translate3d(var(--nx),var(--ny),0) scale(.7); filter:none; }
+  100% { opacity:0; transform:translate3d(-50%,-50%,0) scale(.08); filter:blur(1px); }
+}
