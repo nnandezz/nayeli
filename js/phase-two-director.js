@@ -109,16 +109,16 @@ const MEMORIES = [
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
 const FINALE_CARD_PATHS = Object.freeze([
-  { x: -66, y: -31, mx: -34, my: -20, turn: -24, delay: 0, flight: 5400 },
-  { x: 63, y: -49, mx: 29, my: -26, turn: 19, delay: 680, flight: 4700 },
-  { x: -58, y: 39, mx: -26, my: 20, turn: 32, delay: 1280, flight: 5900 },
-  { x: 70, y: 31, mx: 35, my: 17, turn: -17, delay: 420, flight: 5100 },
-  { x: -16, y: -68, mx: -8, my: -33, turn: 14, delay: 1840, flight: 4800 },
-  { x: 22, y: 68, mx: 12, my: 35, turn: -28, delay: 980, flight: 6000 },
-  { x: 68, y: -9, mx: 34, my: -5, turn: 28, delay: 2280, flight: 4550 },
-  { x: -69, y: 3, mx: -33, my: 2, turn: -14, delay: 1580, flight: 5700 },
-  { x: 30, y: -67, mx: 15, my: -33, turn: 23, delay: 2800, flight: 5000 },
-  { x: -34, y: 65, mx: -16, my: 33, turn: -21, delay: 3380, flight: 5300 },
+  { x: -68, y: -32, mx: -33, my: -19, turn: -24, delay: 0, flight: 6200 },
+  { x: 66, y: -48, mx: 31, my: -24, turn: 19, delay: 1900, flight: 6500 },
+  { x: -61, y: 38, mx: -29, my: 18, turn: 32, delay: 3800, flight: 6000 },
+  { x: 69, y: 30, mx: 35, my: 15, turn: -17, delay: 5700, flight: 6900 },
+  { x: -14, y: -69, mx: -7, my: -34, turn: 14, delay: 7600, flight: 6400 },
+  { x: 23, y: 68, mx: 12, my: 34, turn: -28, delay: 9500, flight: 7400 },
+  { x: 68, y: -8, mx: 34, my: -4, turn: 28, delay: 11400, flight: 6200 },
+  { x: -69, y: 4, mx: -34, my: 2, turn: -14, delay: 13300, flight: 7600 },
+  { x: 29, y: -68, mx: 14, my: -34, turn: 23, delay: 15200, flight: 6800 },
+  { x: -35, y: 66, mx: -17, my: 33, turn: -21, delay: 17100, flight: 7000 },
 ]);
 
 const finaleStarMarkup = () => Array.from({ length: 42 }, (_, index) => {
@@ -205,8 +205,8 @@ export class PhaseTwoDirector {
     }
 
     const timing = this.reducedMotion
-      ? { arrival: 1500, fusion: 900, charge: 1200, hole: 700, cardLead: 350, cards: 2600, universe: 1700, camera: 2100 }
-      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 9200, universe: 9000, camera: 6200 };
+      ? { arrival: 1500, fusion: 900, charge: 1200, hole: 700, cardLead: 350, cards: 4200, universe: 1700, camera: 2100 }
+      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 25_000, universe: 9000, camera: 6200 };
     const finale = document.createElement("div");
     finale.className = "phase-two-finale";
     finale.style.setProperty("--orb-arrival-duration", `${timing.arrival}ms`);
@@ -268,7 +268,7 @@ export class PhaseTwoDirector {
     this.ambientField?.setBlackHoleTransitionStage?.("absorbing-cards", timing.cards);
     this.playCinematicCue("playWhoosh", .78, 1.55);
     for (let index = 0; index < 10; index++) {
-      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 100 : 760));
+      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 520 : 1900));
     }
     await wait(timing.cards + 900);
 
@@ -306,28 +306,31 @@ export class PhaseTwoDirector {
     memories.forEach((memory, index) => {
       const path = FINALE_CARD_PATHS[index];
       if (!path) return;
-      const card = node("article", `finale-suction-card finale-suction-card--${memory.kind}`);
-      card.style.setProperty("--sx", `${path.x}vw`);
-      card.style.setProperty("--sy", `${path.y}vh`);
-      card.style.setProperty("--mx", `${path.mx}vw`);
-      card.style.setProperty("--my", `${path.my}vh`);
-      card.style.setProperty("--turn", `${path.turn}deg`);
-      card.style.setProperty("--card-duration", `${this.reducedMotion ? Math.round(path.flight * .48) : path.flight}ms`);
-      card.style.setProperty("--card-delay", `${this.reducedMotion ? Math.round(path.delay * .2) : path.delay}ms`);
-      const image = node("img", "finale-suction-image");
+      const image = node("img", `finale-memory-image finale-memory-image--${memory.kind}`);
+      image.style.setProperty("--sx", `${path.x}vw`);
+      image.style.setProperty("--sy", `${path.y}vh`);
+      image.style.setProperty("--mx", `${path.mx}vw`);
+      image.style.setProperty("--my", `${path.my}vh`);
+      const curveDirection = index % 2 ? -1 : 1;
+      image.style.setProperty("--hx", `${path.mx * .54 + curveDirection * (7 + index % 3 * 3)}vw`);
+      image.style.setProperty("--hy", `${path.my * .48 - curveDirection * (5 + index % 4 * 2)}vh`);
+      image.style.setProperty("--nx", `${path.mx * .12 + curveDirection * 3}vw`);
+      image.style.setProperty("--ny", `${path.my * .12 - curveDirection * 2}vh`);
+      image.style.setProperty("--turn", `${path.turn}deg`);
+      image.style.setProperty("--turn-a", `${path.turn * 1.15}deg`);
+      image.style.setProperty("--turn-b", `${path.turn * -1.35}deg`);
+      image.style.setProperty("--turn-c", `${path.turn * 1.7}deg`);
+      image.style.setProperty("--turn-d", `${path.turn * 2.4}deg`);
+      image.style.setProperty("--turn-e", `${path.turn * 3}deg`);
+      image.style.setProperty("--infall-duration", `${this.reducedMotion ? Math.round(path.flight * .27) : path.flight}ms`);
+      image.style.setProperty("--infall-delay", `${this.reducedMotion ? Math.round(path.delay * .12) : path.delay}ms`);
       const track = memory.trackId ? this.audio?.getTrack?.(memory.trackId) : null;
       image.src = track?.cover || memory.image || "";
       image.alt = track ? `Portada de ${memory.title}` : (memory.alt || memory.title);
       image.loading = "eager";
       image.decoding = "async";
       image.draggable = false;
-      const copy = node("div", "finale-suction-copy");
-      copy.append(node("h3", "finale-suction-title", memory.title));
-      copy.append(node("p", "finale-suction-credit", memory.artist || memory.subtitle || ""));
-      const excerpt = memory.paragraphs?.[0] || "";
-      copy.append(node("p", "finale-suction-excerpt", excerpt));
-      card.append(image, copy);
-      layer.append(card);
+      layer.append(image);
     });
   }
 

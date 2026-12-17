@@ -665,20 +665,18 @@ export class AmbientField {
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#01020a";
     ctx.fillRect(0, 0, w, h);
-    if (fold < .998) {
-      const scale = Math.max(.025, 1 - fold * .91);
-      ctx.save();
-      ctx.translate(w * .5, h * .5);
-      ctx.rotate(Math.sin(motion * .32) * fold * .19);
-      ctx.scale(scale * (1 + .035 * fold), scale * (1 - .06 * fold));
-      ctx.translate(-w * .5, -h * .5);
-      this.drawLava(motion, 1 - fold * .18, LAVA_BLUE);
-      ctx.restore();
-      this.drawGravityStreams(timestamp, fold);
+    if (stage !== "black") {
+      this.drawLava(motion, 1, LAVA_BLUE);
+      if (fold > .06) {
+        this.drawGravityStreams(timestamp, fold);
+        this.drawInkAbsorption(timestamp, clamp((fold - .08) / .92));
+      }
     }
 
     if (stage === "arrival" || stage === "fusion" || stage === "charge") {
       this.drawFinaleEnergies(stage, progress, motion, timestamp);
+    } else if (stage === "explosion") {
+      this.drawFinaleExplosion(progress, motion);
     }
     ctx.globalCompositeOperation = "source-over";
   }
@@ -729,6 +727,177 @@ export class AmbientField {
     ctx.restore();
   }
 
+  drawInkAbsorption(timestamp, progress) {
+    if (progress <= 0) return;
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const diagonal = Math.hypot(w, h);
+    const cx = w * .5;
+    const cy = h * .5;
+    const motion = this.reducedMotion ? 0 : timestamp / 1000;
+    const p = clamp(progress);
+    const growth = p * p * (3 - 2 * p);
+    const reach = diagonal * (growth * 1.12);
+    const vertices = this.lowPower ? 48 : 72;
+
+    // An irregular, evolving boundary grows from the singularity. The canvas
+    // keeps the blue lava intact underneath until each organic lobe reaches it.
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.beginPath();
+    for (let index = 0; index <= vertices; index++) {
+      const angle = index / vertices * Math.PI * 2;
+      const wave = 1
+        + .105 * Math.sin(angle * 5 + motion * .7)
+        + .062 * Math.sin(angle * 9 - motion * .43 + 1.7)
+        + .035 * Math.sin(angle * 15 + motion * .31);
+      const radius = Math.max(0, reach * wave);
+      const x = cx + Math.cos(angle) * radius * (w / diagonal);
+      const y = cy + Math.sin(angle) * radius * (h / diagonal);
+      if (!index) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.shadowColor = "rgba(67,154,255,.62)";
+    ctx.shadowBlur = minSide * (.012 + p * .026);
+    ctx.fillStyle = "rgba(0,0,4,.985)";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = minSide * (.002 + p * .004);
+    ctx.strokeStyle = `rgba(103,190,255,${.16 * (1 - p * .5)})`;
+    ctx.stroke();
+
+    // Branched absorbent tongues pull the blue into winding channels instead
+    // of exposing a rectangular crop or a uniform opacity fade.
+    const branches = this.lowPower ? 12 : 20;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineCap = "round";
+    for (let index = 0; index < branches; index++) {
+      const seed = seededUnit(index, 71);
+      const angle = index / branches * Math.PI * 2 + Math.sin(motion * .16 + index) * .12;
+      const length = diagonal * growth * (.52 + seed * .56);
+      const startRadius = Math.min(reach * (.48 + seed * .18), length * .82);
+      const endRadius = startRadius + Math.max(0, length * (.2 + seed * .22));
+      const side = Math.sin(motion * .42 + index * 2.1) * minSide * (.035 + p * .06);
+      const sx = cx + Math.cos(angle) * startRadius * (w / diagonal);
+      const sy = cy + Math.sin(angle) * startRadius * (h / diagonal);
+      const ex = cx + Math.cos(angle) * endRadius * (w / diagonal);
+      const ey = cy + Math.sin(angle) * endRadius * (h / diagonal);
+      const controlX = cx + Math.cos(angle) * (startRadius + endRadius) * .5 * (w / diagonal) - Math.sin(angle) * side;
+      const controlY = cy + Math.sin(angle) * (startRadius + endRadius) * .5 * (h / diagonal) + Math.cos(angle) * side;
+      const fluid = ctx.createLinearGradient(ex, ey, sx, sy);
+      fluid.addColorStop(0, "rgba(0,1,7,0)");
+      fluid.addColorStop(.38, `rgba(2,5,17,${.16 + p * .44})`);
+      fluid.addColorStop(1, "rgba(0,0,3,.97)");
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.quadraticCurveTo(controlX, controlY, sx, sy);
+      ctx.strokeStyle = fluid;
+      ctx.lineWidth = minSide * (.004 + p * (.012 + seed * .019));
+      ctx.shadowColor = "rgba(36,91,178,.3)";
+      ctx.shadowBlur = minSide * (.005 + p * .012);
+      ctx.stroke();
+
+      if (!this.lowPower && index % 2 === 0 && p > .12) {
+        const branchT = .42 + seed * .28;
+        const bx = ex + (sx - ex) * branchT;
+        const by = ey + (sy - ey) * branchT;
+        const branchAngle = angle + (seed > .5 ? 1 : -1) * (.42 + seed * .5);
+        const branchLength = endRadius * (.14 + p * .18);
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + Math.cos(branchAngle) * branchLength * .45, by + Math.sin(branchAngle) * branchLength * .45, bx + Math.cos(branchAngle) * branchLength, by + Math.sin(branchAngle) * branchLength);
+        ctx.strokeStyle = `rgba(1,3,12,${.25 + p * .7})`;
+        ctx.lineWidth = minSide * (.002 + p * .007);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawFinaleExplosion(progress, motion) {
+    const ctx = this.context;
+    const w = this.width;
+    const h = this.height;
+    const minSide = Math.min(w, h);
+    const cx = w * .5;
+    const cy = h * .5;
+    const p = clamp(progress);
+    const expand = clamp(p / .48);
+    const collapse = clamp((p - .48) / .52);
+    const smooth = value => value * value * (3 - 2 * value);
+    const outer = minSide * (.035 + smooth(expand) * 1.34) * (1 - smooth(collapse) * .78);
+    const inner = minSide * (.012 + smooth(collapse) * .16);
+    const pulse = 1 - p * .58;
+    if (p < .2) {
+      const compression = p / .2;
+      const chargePulse = Math.sin(motion * 11) * .008;
+      const separation = minSide * (.004 + Math.sin(motion * 9.4) * .005) * (1 - smooth(compression));
+      const auraBase = minSide * (.136 + chargePulse - compression * .086);
+      const auraOpacity = 1 - smooth(compression) * .9;
+      const instabilityWobble = 1 + Math.sin(motion * 8.4) * .135;
+      this.drawEnergyAura(cx - separation, cy, auraBase * instabilityWobble, motion, 0, [255, 74, 181], .96 + compression * .04, 1, 0, 1.8, 1.6, auraOpacity);
+      const greenWobble = 1 + Math.sin(motion * 8.4 + 1) * .135;
+      this.drawEnergyAura(cx + separation, cy, auraBase * greenWobble, motion, 1, [77, 255, 169], .96 + compression * .04, -1, 0, 1.8, 1.6, auraOpacity);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const glow = ctx.createRadialGradient(cx, cy, inner * .2, cx, cy, Math.max(inner, outer * .9));
+    glow.addColorStop(0, `rgba(255,255,255,${.88 * pulse})`);
+    glow.addColorStop(.12, `rgba(255,246,255,${.72 * pulse})`);
+    glow.addColorStop(.31, `rgba(255,91,189,${.45 * (1 - collapse)})`);
+    glow.addColorStop(.58, `rgba(78,255,177,${.37 * (1 - collapse)})`);
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let ring = 0; ring < 3; ring++) {
+      const offset = ring * .15;
+      const ringProgress = clamp((expand - offset) / (1 - offset));
+      const radius = minSide * (.035 + smooth(ringProgress) * 1.28) * (1 - smooth(collapse) * (.68 + ring * .08));
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${ring === 1 ? "99,255,190" : ring === 2 ? "255,118,207" : "255,255,255"},${.82 * (1 - p * .42)})`;
+      ctx.lineWidth = minSide * (.004 + (1 - ring * .22) * .009) * (1 - collapse * .48);
+      ctx.shadowColor = ring === 1 ? "#7dffc7" : ring === 2 ? "#ff7ac8" : "#fff";
+      ctx.shadowBlur = minSide * (.035 + (1 - p) * .025);
+      ctx.stroke();
+    }
+
+    const rays = this.lowPower ? 24 : 38;
+    for (let index = 0; index < rays; index++) {
+      const angle = index / rays * Math.PI * 2 + Math.sin(motion * .8 + index) * .022;
+      const start = inner * (.8 + seededUnit(index, 81) * .6);
+      const reach = minSide * (.14 + expand * 1.16) * (.72 + seededUnit(index, 82) * .48) * (1 - collapse * .62);
+      const bend = Math.sin(motion * .7 + index * 2.3) * minSide * (.012 + (1 - p) * .022);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * start, cy + Math.sin(angle) * start);
+      ctx.quadraticCurveTo(cx + Math.cos(angle) * reach * .54 - Math.sin(angle) * bend, cy + Math.sin(angle) * reach * .54 + Math.cos(angle) * bend, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+      ctx.strokeStyle = `rgba(${index % 2 ? "255,125,208" : "113,255,187"},${.28 * (1 - p * .72)})`;
+      ctx.lineWidth = minSide * (.0015 + (index % 4) * .00065);
+      ctx.shadowColor = index % 2 ? "#ff7ac8" : "#73ffbb";
+      ctx.shadowBlur = minSide * .018;
+      ctx.stroke();
+    }
+
+    if (collapse > 0) {
+      const coreRadius = minSide * (.008 + smooth(collapse) * .104);
+      ctx.globalCompositeOperation = "source-over";
+      const core = ctx.createRadialGradient(cx, cy, coreRadius * .25, cx, cy, coreRadius * 1.85);
+      core.addColorStop(0, "#000");
+      core.addColorStop(.56, "rgba(0,0,4,.98)");
+      core.addColorStop(.78, `rgba(255,255,255,${.62 * (1 - collapse)})`);
+      core.addColorStop(.88, `rgba(96,255,190,${.24 * (1 - collapse)})`);
+      core.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreRadius * 1.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   drawFinaleEnergies(stage, progress, motion, timestamp) {
     const ctx = this.context;
     const w = this.width;
@@ -742,13 +911,13 @@ export class AmbientField {
     if (stage === "arrival") separation = 0;
     if (stage === "fusion") {
       const fusion = ease(progress);
-      separation = minSide * (.092 * (1 - fusion));
+      separation = w * (.08 * (1 - fusion));
       radius = minSide * (.074 + .034 * fusion);
     }
     if (stage === "charge") {
       instability = progress;
-      separation = minSide * (.012 + Math.sin(motion * (2.4 + instability * 7)) * .007);
-      radius = minSide * (.108 + .028 * instability + Math.sin(motion * (3 + instability * 8)) * .008);
+      separation = minSide * instability * (.004 + Math.sin(motion * (2.4 + instability * 7)) * .005);
+      radius = minSide * (.108 + .028 * instability + Math.sin(motion * (3 + instability * 8)) * .008 * instability);
     }
     const y = h * .5 + Math.sin(motion * .63) * minSide * .018;
     const centers = stage === "arrival"
