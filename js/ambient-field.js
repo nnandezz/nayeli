@@ -666,10 +666,12 @@ export class AmbientField {
     ctx.fillStyle = "#01020a";
     ctx.fillRect(0, 0, w, h);
     if (stage !== "black") {
-      this.drawLava(motion, 1, LAVA_BLUE);
       if (fold > .06) {
+        const absorption = clamp((fold - .02) / .98);
+        this.drawBlueSurfaceAbsorption(timestamp, absorption);
         this.drawGravityStreams(timestamp, fold);
-        this.drawInkAbsorption(timestamp, clamp((fold - .08) / .92));
+      } else {
+        this.drawLava(motion, 1, LAVA_BLUE);
       }
     }
 
@@ -718,102 +720,94 @@ export class AmbientField {
     }
     const lensRadius = minSide * (.08 + fold * .31);
     const lens = ctx.createRadialGradient(cx, cy, lensRadius * .25, cx, cy, lensRadius);
-    lens.addColorStop(0, "rgba(0,0,0,0)");
-    lens.addColorStop(.58, `rgba(94,187,255,${.06 + fold * .17})`);
-    lens.addColorStop(.78, `rgba(214,157,255,${.04 + fold * .12})`);
+    lens.addColorStop(0, `rgba(136,210,255,${.045 + fold * .09})`);
+    lens.addColorStop(.24, `rgba(94,187,255,${.07 + fold * .13})`);
+    lens.addColorStop(.62, `rgba(157,111,255,${.035 + fold * .065})`);
     lens.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lens;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
 
-  drawInkAbsorption(timestamp, progress) {
-    if (progress <= 0) return;
+  drawBlueSurfaceAbsorption(timestamp, progress) {
     const ctx = this.context;
     const w = this.width;
     const h = this.height;
-    const minSide = Math.min(w, h);
     const diagonal = Math.hypot(w, h);
     const cx = w * .5;
     const cy = h * .5;
     const motion = this.reducedMotion ? 0 : timestamp / 1000;
     const p = clamp(progress);
-    const growth = p * p * (3 - 2 * p);
-    const reach = diagonal * (growth * 1.12);
-    const vertices = this.lowPower ? 48 : 72;
+    const minSide = Math.min(w, h);
+    const vertices = this.lowPower ? 64 : 96;
+    const radius = diagonal * (.62 * (1 - p) + .018);
+    const alpha = p > .9 ? 1 - clamp((p - .9) / .1) : 1;
 
-    // An irregular, evolving boundary grows from the singularity. The canvas
-    // keeps the blue lava intact underneath until each organic lobe reaches it.
+    // The empty space is revealed as the blue lava itself retracts into the
+    // singularity. An irregular liquid edge replaces the former black overlay.
     ctx.save();
     ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#01020a";
+    ctx.fillRect(0, 0, w, h);
     ctx.beginPath();
     for (let index = 0; index <= vertices; index++) {
       const angle = index / vertices * Math.PI * 2;
       const wave = 1
-        + .105 * Math.sin(angle * 5 + motion * .7)
-        + .062 * Math.sin(angle * 9 - motion * .43 + 1.7)
-        + .035 * Math.sin(angle * 15 + motion * .31);
-      const radius = Math.max(0, reach * wave);
-      const x = cx + Math.cos(angle) * radius * (w / diagonal);
-      const y = cy + Math.sin(angle) * radius * (h / diagonal);
+        + .13 * Math.sin(angle * 5 + motion * .8)
+        + .075 * Math.sin(angle * 9 - motion * .51 + 1.7)
+        + .043 * Math.sin(angle * 15 + motion * .38)
+        + .025 * Math.sin(angle * 23 - motion * .22);
+      const contourRadius = Math.max(0, radius * wave);
+      const x = cx + Math.cos(angle) * contourRadius;
+      const y = cy + Math.sin(angle) * contourRadius;
       if (!index) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.shadowColor = "rgba(67,154,255,.62)";
-    ctx.shadowBlur = minSide * (.012 + p * .026);
-    ctx.fillStyle = "rgba(0,0,4,.985)";
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = minSide * (.002 + p * .004);
-    ctx.strokeStyle = `rgba(103,190,255,${.16 * (1 - p * .5)})`;
-    ctx.stroke();
+    ctx.clip();
+    ctx.globalAlpha = alpha;
+    const squeeze = .96 - p * .42;
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.sin(motion * .27) * p * .095);
+    ctx.scale(squeeze * (1 + Math.sin(motion * .31) * p * .045), squeeze * (.92 + Math.cos(motion * .24) * p * .06));
+    ctx.translate(-cx, -cy);
+    this.drawLava(motion, 1, LAVA_BLUE);
+    ctx.restore();
 
-    // Branched absorbent tongues pull the blue into winding channels instead
-    // of exposing a rectangular crop or a uniform opacity fade.
-    const branches = this.lowPower ? 12 : 20;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.lineCap = "round";
-    for (let index = 0; index < branches; index++) {
-      const seed = seededUnit(index, 71);
-      const angle = index / branches * Math.PI * 2 + Math.sin(motion * .16 + index) * .12;
-      const length = diagonal * growth * (.52 + seed * .56);
-      const startRadius = Math.min(reach * (.48 + seed * .18), length * .82);
-      const endRadius = startRadius + Math.max(0, length * (.2 + seed * .22));
-      const side = Math.sin(motion * .42 + index * 2.1) * minSide * (.035 + p * .06);
-      const sx = cx + Math.cos(angle) * startRadius * (w / diagonal);
-      const sy = cy + Math.sin(angle) * startRadius * (h / diagonal);
-      const ex = cx + Math.cos(angle) * endRadius * (w / diagonal);
-      const ey = cy + Math.sin(angle) * endRadius * (h / diagonal);
-      const controlX = cx + Math.cos(angle) * (startRadius + endRadius) * .5 * (w / diagonal) - Math.sin(angle) * side;
-      const controlY = cy + Math.sin(angle) * (startRadius + endRadius) * .5 * (h / diagonal) + Math.cos(angle) * side;
-      const fluid = ctx.createLinearGradient(ex, ey, sx, sy);
-      fluid.addColorStop(0, "rgba(0,1,7,0)");
-      fluid.addColorStop(.38, `rgba(2,5,17,${.16 + p * .44})`);
-      fluid.addColorStop(1, "rgba(0,0,3,.97)");
-      ctx.beginPath();
-      ctx.moveTo(ex, ey);
-      ctx.quadraticCurveTo(controlX, controlY, sx, sy);
-      ctx.strokeStyle = fluid;
-      ctx.lineWidth = minSide * (.004 + p * (.012 + seed * .019));
-      ctx.shadowColor = "rgba(36,91,178,.3)";
-      ctx.shadowBlur = minSide * (.005 + p * .012);
-      ctx.stroke();
-
-      if (!this.lowPower && index % 2 === 0 && p > .12) {
-        const branchT = .42 + seed * .28;
-        const bx = ex + (sx - ex) * branchT;
-        const by = ey + (sy - ey) * branchT;
-        const branchAngle = angle + (seed > .5 ? 1 : -1) * (.42 + seed * .5);
-        const branchLength = endRadius * (.14 + p * .18);
+    // Blue current filaments stay attached to the retreating liquid boundary,
+    // stretch toward the hole and narrow as the available surface contracts.
+    if (p > .045 && alpha > .02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = "round";
+      const streams = this.lowPower ? 12 : 20;
+      const currentRadius = Math.max(minSide * .02, radius * .9);
+      for (let index = 0; index < streams; index++) {
+        const seed = seededUnit(index, 91);
+        const angle = index / streams * Math.PI * 2 + Math.sin(motion * .34 + index * 1.9) * .12;
+        const outer = currentRadius * (.72 + seed * .3);
+        const bend = Math.sin(motion * .62 + index * 2.7) * minSide * (.018 + p * .07);
+        const sx = cx + Math.cos(angle) * outer;
+        const sy = cy + Math.sin(angle) * outer;
+        const ex = cx + Math.cos(angle + Math.PI) * minSide * (.008 + p * .06);
+        const ey = cy + Math.sin(angle + Math.PI) * minSide * (.008 + p * .06);
+        const controlX = cx + Math.cos(angle) * outer * .56 - Math.sin(angle) * bend;
+        const controlY = cy + Math.sin(angle) * outer * .56 + Math.cos(angle) * bend;
+        const current = ctx.createLinearGradient(sx, sy, ex, ey);
+        current.addColorStop(0, `rgba(73,171,255,${.18 + (1 - p) * .34})`);
+        current.addColorStop(.55, `rgba(55,136,250,${.12 + p * .3})`);
+        current.addColorStop(1, `rgba(160,226,255,${.16 + p * .37})`);
         ctx.beginPath();
-        ctx.moveTo(bx, by);
-        ctx.quadraticCurveTo(bx + Math.cos(branchAngle) * branchLength * .45, by + Math.sin(branchAngle) * branchLength * .45, bx + Math.cos(branchAngle) * branchLength, by + Math.sin(branchAngle) * branchLength);
-        ctx.strokeStyle = `rgba(1,3,12,${.25 + p * .7})`;
-        ctx.lineWidth = minSide * (.002 + p * .007);
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(controlX, controlY, ex, ey);
+        ctx.strokeStyle = current;
+        ctx.lineWidth = minSide * (.002 + p * (.004 + seed * .006));
+        ctx.shadowColor = "rgba(65,151,255,.68)";
+        ctx.shadowBlur = minSide * (.008 + p * .017);
         ctx.stroke();
       }
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   drawFinaleExplosion(progress, motion) {

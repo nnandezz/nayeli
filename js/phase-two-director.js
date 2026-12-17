@@ -108,17 +108,17 @@ const MEMORIES = [
 
 const wait = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds));
 
-const FINALE_CARD_PATHS = Object.freeze([
-  { x: -68, y: -32, mx: -33, my: -19, turn: -24, delay: 0, flight: 6200 },
-  { x: 66, y: -48, mx: 31, my: -24, turn: 19, delay: 1900, flight: 6500 },
-  { x: -61, y: 38, mx: -29, my: 18, turn: 32, delay: 3800, flight: 6000 },
-  { x: 69, y: 30, mx: 35, my: 15, turn: -17, delay: 5700, flight: 6900 },
-  { x: -14, y: -69, mx: -7, my: -34, turn: 14, delay: 7600, flight: 6400 },
-  { x: 23, y: 68, mx: 12, my: 34, turn: -28, delay: 9500, flight: 7400 },
-  { x: 68, y: -8, mx: 34, my: -4, turn: 28, delay: 11400, flight: 6200 },
-  { x: -69, y: 4, mx: -34, my: 2, turn: -14, delay: 13300, flight: 7600 },
-  { x: 29, y: -68, mx: 14, my: -34, turn: 23, delay: 15200, flight: 6800 },
-  { x: -35, y: 66, mx: -17, my: 33, turn: -21, delay: 17100, flight: 7000 },
+const FINALE_IMAGE_PATHS = Object.freeze([
+  { x: -68, y: -32, mx: -33, my: -19, turn: -24, delay: 0, flight: 5800 },
+  { x: 66, y: -48, mx: 31, my: -24, turn: 19, delay: 850, flight: 6200 },
+  { x: -61, y: 38, mx: -29, my: 18, turn: 32, delay: 1700, flight: 5600 },
+  { x: 69, y: 30, mx: 35, my: 15, turn: -17, delay: 2550, flight: 6500 },
+  { x: -14, y: -69, mx: -7, my: -34, turn: 14, delay: 3400, flight: 6000 },
+  { x: 23, y: 68, mx: 12, my: 34, turn: -28, delay: 4250, flight: 6700 },
+  { x: 68, y: -8, mx: 34, my: -4, turn: 28, delay: 5100, flight: 5700 },
+  { x: -69, y: 4, mx: -34, my: 2, turn: -14, delay: 5950, flight: 6800 },
+  { x: 29, y: -68, mx: 14, my: -34, turn: 23, delay: 6800, flight: 6300 },
+  { x: -35, y: 66, mx: -17, my: 33, turn: -21, delay: 7650, flight: 7200 },
 ]);
 
 const finaleStarMarkup = () => Array.from({ length: 42 }, (_, index) => {
@@ -206,7 +206,7 @@ export class PhaseTwoDirector {
 
     const timing = this.reducedMotion
       ? { arrival: 1500, fusion: 900, charge: 1200, hole: 700, cardLead: 350, cards: 4200, universe: 1700, camera: 2100 }
-      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 25_000, universe: 9000, camera: 6200 };
+      : { arrival: 9500, fusion: 6500, charge: 7000, hole: 2600, cardLead: 1600, cards: 18_000, universe: 9000, camera: 6200 };
     const finale = document.createElement("div");
     finale.className = "phase-two-finale";
     finale.style.setProperty("--orb-arrival-duration", `${timing.arrival}ms`);
@@ -222,7 +222,14 @@ export class PhaseTwoDirector {
       <div class="finale-orb finale-orb--mint" aria-hidden="true"><i class="finale-orb-flare"></i><i class="finale-orb-ember"></i></div>
       <div class="finale-fusion-core" aria-hidden="true"><i class="finale-fusion-ribbon finale-fusion-ribbon--rose"></i><i class="finale-fusion-ribbon finale-fusion-ribbon--mint"></i><i class="finale-fusion-glint"></i></div>
       <div class="finale-explosion" aria-hidden="true"><i class="finale-white-flash"></i><i class="finale-shockwave finale-shockwave--one"></i><i class="finale-shockwave finale-shockwave--two"></i><div class="finale-burst-particles">${finaleBurstMarkup()}</div></div>
-      <div class="finale-black-hole" aria-hidden="true"><i class="finale-polar-jet finale-polar-jet--top"></i><i class="finale-polar-jet finale-polar-jet--bottom"></i><i class="finale-accretion-disc"></i><i class="finale-accretion-disc finale-accretion-disc--inner"></i><i class="finale-lensing-ring"></i><i class="finale-lensing-ring finale-lensing-ring--outer"></i><i class="finale-event-horizon"></i><i class="finale-singularity"></i></div>
+      <svg class="finale-lensing-filters" xmlns="http://www.w3.org/2000/svg" width="0" height="0" focusable="false" aria-hidden="true">
+        <defs>
+          <filter id="finale-gravity-lens-soft" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".018 .031" numOctaves="1" seed="11" result="field"/><feDisplacementMap in="SourceGraphic" in2="field" scale="11" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <filter id="finale-gravity-lens-mid" x="-28%" y="-28%" width="156%" height="156%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".014 .027" numOctaves="2" seed="19" result="field"/><feDisplacementMap in="SourceGraphic" in2="field" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <filter id="finale-gravity-lens-strong" x="-38%" y="-38%" width="176%" height="176%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".012 .023" numOctaves="2" seed="27" result="field"/><feDisplacementMap in="SourceGraphic" in2="field" scale="48" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+      </svg>
+      <div class="finale-black-hole" aria-hidden="true"><i class="finale-polar-jet finale-polar-jet--top"></i><i class="finale-polar-jet finale-polar-jet--bottom"></i><i class="finale-accretion-disc"></i><i class="finale-event-horizon"></i><i class="finale-singularity"></i></div>
       <div class="finale-suction-cards" aria-hidden="true"></div>
       <div class="finale-space-warp" aria-hidden="true"></div>
       <div class="finale-gravity-shadow" aria-hidden="true"></div>
@@ -268,7 +275,7 @@ export class PhaseTwoDirector {
     this.ambientField?.setBlackHoleTransitionStage?.("absorbing-cards", timing.cards);
     this.playCinematicCue("playWhoosh", .78, 1.55);
     for (let index = 0; index < 10; index++) {
-      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 520 : 1900));
+      window.setTimeout(() => this.playCinematicCue("playWhoosh", .18 + (index % 3) * .045, .48), index * (this.reducedMotion ? 520 : 850));
     }
     await wait(timing.cards + 900);
 
@@ -278,6 +285,10 @@ export class PhaseTwoDirector {
     await wait(timing.universe);
 
     finale.classList.add("is-consuming-view");
+    const imageLayer = finale.querySelector(".finale-suction-cards");
+    if (imageLayer) { imageLayer.hidden = true; imageLayer.inert = true; }
+    outgoing?.remove();
+    this.screen.querySelectorAll(".phase-two-memory").forEach(memory => { memory.hidden = true; memory.inert = true; });
     this.ambientField?.setBlackHoleTransitionStage?.("consuming-view", timing.camera);
     this.playCinematicCue("playThud", .78);
     this.playCinematicCue("playWhoosh", 1.08, 1.65);
@@ -304,7 +315,7 @@ export class PhaseTwoDirector {
     if (!layer) return;
     const memories = MEMORIES.filter(memory => memory.kind === "song" || memory.kind === "character");
     memories.forEach((memory, index) => {
-      const path = FINALE_CARD_PATHS[index];
+      const path = FINALE_IMAGE_PATHS[index];
       if (!path) return;
       const image = node("img", `finale-memory-image finale-memory-image--${memory.kind}`);
       image.style.setProperty("--sx", `${path.x}vw`);
@@ -316,6 +327,8 @@ export class PhaseTwoDirector {
       image.style.setProperty("--hy", `${path.my * .48 - curveDirection * (5 + index % 4 * 2)}vh`);
       image.style.setProperty("--nx", `${path.mx * .12 + curveDirection * 3}vw`);
       image.style.setProperty("--ny", `${path.my * .12 - curveDirection * 2}vh`);
+      image.style.setProperty("--ox", `${path.mx * .08 - curveDirection * 5}vw`);
+      image.style.setProperty("--oy", `${path.my * .08 + curveDirection * 4}vh`);
       image.style.setProperty("--turn", `${path.turn}deg`);
       image.style.setProperty("--turn-a", `${path.turn * 1.15}deg`);
       image.style.setProperty("--turn-b", `${path.turn * -1.35}deg`);
